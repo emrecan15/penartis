@@ -50,8 +50,12 @@ public sealed class Document
     void Apply(int at, int count, Stroke[] after)
     {
         for (int i = 0; i < count; i++) index.Remove(strokes[at + i]);
-        strokes.RemoveRange(at, count);
-        strokes.InsertRange(at, after);
+        if (count == 1 && after.Length == 1) strokes[at] = after[0];
+        else
+        {
+            strokes.RemoveRange(at, count);
+            strokes.InsertRange(at, after);
+        }
         foreach (var stroke in after) index.Add(stroke);
         Spliced?.Invoke(at, count, after);
     }
@@ -66,7 +70,7 @@ public sealed class Document
             int i = at - previous.At;
             pending[^1] = previous with { After = [.. previous.After[..i], .. after, .. previous.After[(i + 1)..]] };
         }
-        else pending.Add(new(at, strokes.GetRange(at, count).ToArray(), after));
+        else pending.Add(new(at, count switch { 0 => [], 1 => [strokes[at]], _ => strokes.GetRange(at, count).ToArray() }, after));
         Apply(at, count, after);
     }
     void Commit()
@@ -234,7 +238,22 @@ public sealed class Document
         foreach (var item in index.Query(area))
         {
             var box = item.Bounds;
-            if (Contains(new Point(box.Left + box.Width / 2, box.Top + box.Height / 2))) selected.Add(item);
+            if (Contains(new Point(box.Left + box.Width / 2, box.Top + box.Height / 2))) { selected.Add(item); continue; }
+            // Include strokes whose ink lies mostly inside a concave outline even
+            // if the bounding box center falls in empty space.
+            if (item.Label != null) continue;
+            double inside = 0, total = 0;
+            for (int i = 1; i < item.Nodes.Count; i++)
+            {
+                var a = item.Nodes[i - 1].Center;
+                var v = item.Nodes[i].Center - a;
+                double length = v.Length;
+                total += length;
+                int steps = Math.Clamp((int)(length / 12) + 1, 1, 32);
+                for (int k = 0; k < steps; k++)
+                    if (Contains(a + v * ((k + .5) / steps))) inside += length / steps;
+            }
+            if (total > 0 && inside >= total * .6) selected.Add(item);
         }
         Measure();
     }
@@ -252,10 +271,13 @@ public sealed class Document
     }
     void TransformSelection(Matrix m, bool duplicate)
     {
-        var ordered = strokes.Select((s, i) => (Stroke: s, Index: i)).Where(pair => selected.Contains(pair.Stroke)).ToArray();
+        var originals = new HashSet<Stroke>(selected);
         selected.Clear();
-        foreach (var (old, index) in ordered)
+        int count = strokes.Count;
+        for (int index = 0; index < count; index++)
         {
+            var old = strokes[index];
+            if (!originals.Contains(old)) continue;
             var copy = old.Transform(m);
             Replace(duplicate ? strokes.Count : index, duplicate ? 0 : 1, copy);
             selected.Add(copy);

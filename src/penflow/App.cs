@@ -21,7 +21,9 @@ internal sealed class App : Application
     readonly System.Windows.Threading.DispatcherTimer animation = new() { Interval = TimeSpan.FromMilliseconds(16) };
     Tool beforeRegion;
     bool modal;
-    readonly Preferences preferences = Local.Load();
+    readonly Preferences preferences = Timing.Enabled ? new() : Local.Load();
+    readonly Timing preparation = new();
+    int peak;
     readonly List<Surface> surfaces = [];
     readonly Tray tray;
     int presetIndex;
@@ -81,6 +83,7 @@ internal sealed class App : Application
             if (!preferences.StartDrawing) tools.Select(Tool.Mouse);
             Sync();
             SystemEvents.DisplaySettingsChanged += DisplayChanged;
+            SystemEvents.PowerModeChanged += PowerChanged;
             Local.Log($"WPF tier {RenderCapability.Tier >> 16}, layered windows, render mode {RenderOptions.ProcessRenderMode}");
         };
     }
@@ -88,6 +91,10 @@ internal sealed class App : Application
     void OnTheme(object sender, UserPreferenceChangedEventArgs args)
     {
         if (preferences.Theme == "System") Dispatcher.InvokeAsync(() => { if (!closing) { Theme(preferences); bar.Rebuild(); } });
+    }
+    void PowerChanged(object sender, PowerModeChangedEventArgs args)
+    {
+        if (args.Mode == PowerModes.Resume) Dispatcher.InvokeAsync(Displays);
     }
     void DisplayChanged(object? sender, EventArgs args) => Dispatcher.InvokeAsync(Displays);
     void Displays()
@@ -139,7 +146,10 @@ internal sealed class App : Application
                 s.Host.CursorStyle = cursor;
                 s.Host.Update(doc);
             }
-            prepTicks += Stopwatch.GetTimestamp() - start;
+            var elapsed = Stopwatch.GetTimestamp() - start;
+            preparation.Record(elapsed);
+            if (Timing.Enabled) peak = Math.Max(peak, doc.Strokes.Count);
+            prepTicks += elapsed;
             batches++;
         }, System.Windows.Threading.DispatcherPriority.Render);
     }
@@ -242,6 +252,9 @@ internal sealed class App : Application
         bool wasVisible = bar.IsVisible;
         bar.Hide();
         bool oldHand = preferences.LeftHand;
+        var before = ToolbarOptions();
+        object ToolbarOptions() => (preferences.Horizontal, preferences.LeftHand, preferences.Theme, preferences.Accent,
+            preferences.Language, preferences.Scale, preferences.Compact, preferences.Restore);
         try
         {
             var settings = new Settings(tools, bar.Keys, () => (
@@ -253,9 +266,11 @@ internal sealed class App : Application
             modal = false;
             if (tools.Current != Tool.Lasso) doc.Deselect();
             if (oldHand != preferences.LeftHand) preferences.X = preferences.Y = null;
-            bar.Rebuild();
-            if (wasVisible) { bar.Show(); bar.Home(); RaiseBar(); }
-            Sync(); Local.Save(preferences);
+            bool rebuild = !before.Equals(ToolbarOptions());
+            if (rebuild) bar.Rebuild();
+            else bar.RefreshHints();
+            if (wasVisible) { bar.Show(); if (rebuild) bar.Home(); RaiseBar(); }
+            Sync(); if (!Timing.Enabled) Local.Save(preferences);
         }
     }
 
@@ -325,15 +340,17 @@ internal sealed class App : Application
         closing = true;
         animation.Stop();
         SystemEvents.DisplaySettingsChanged -= DisplayChanged;
+        SystemEvents.PowerModeChanged -= PowerChanged;
         input.Stop();
         SystemEvents.UserPreferenceChanged -= OnTheme;
         bar.Keys.Suspend();
         tray.Dispose();
-        Local.Save(preferences);
+        if (!Timing.Enabled) Local.Save(preferences);
         using var process = Process.GetCurrentProcess();
         Local.Log($"Strokes={doc.Strokes.Count}, private MiB={process.PrivateMemorySize64 / 1048576d:F1}, " +
             $"mean prep ms={1000d * prepTicks / Stopwatch.Frequency / Math.Max(1, batches):F4} ({batches} batches), " +
             $"mean input ms={input.MeanMs:F4} ({input.Messages} messages)");
+        if (Timing.Enabled) Local.Log($"profile peak strokes={peak}, input p95={input.Durations.P95():F4} ms, prep p95={preparation.P95():F4} ms, allocated={GC.GetTotalAllocatedBytes() / 1048576d:F2} MiB");
         base.OnExit(e);
     }
 }

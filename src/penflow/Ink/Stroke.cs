@@ -35,7 +35,14 @@ public sealed partial class Stroke(Style style)
         var point = sample.Position;
         if (nodes.Count > 0)
         {
-            if (point == samples[^2].Position || (sample.Device == Device.Pen && (point - nodes[^1].Center).LengthSquared < style.Jitter * style.Jitter)) return false;
+            if (point == samples[^2].Position || (sample.Device == Device.Pen && (point - nodes[^1].Center).LengthSquared < style.Jitter * style.Jitter))
+            {
+                // Pressure can rise after initial contact without any pixel movement.
+                if (nodes.Count != 1 || point != nodes[0].Center || sample.Pressure == null || style.Diameter(sample.Pressure) <= 2 * nodes[0].Radius) return false;
+                var center = nodes[0].Center;
+                nodes.Clear(); Add(center, style.Diameter(sample.Pressure) / 2);
+                return true;
+            }
             var delta = point - samples[^2].Position;
             // Stop filtering at sharp turns and limit the spatial lag even at high speed.
             bool corner = samples.Count > 2 &&
@@ -73,12 +80,28 @@ public sealed partial class Stroke(Style style)
             var reach = radius + Math.Max(a.Radius, b.Radius);
             if (Distance(a.Center, start, end) <= reach || Distance(b.Center, start, end) <= reach ||
                 Distance(start, a.Center, b.Center) <= reach || Distance(end, a.Center, b.Center) <= reach ||
-                Crosses(a.Center, b.Center, start, end)) return true;
+                Crosses(a.Center, b.Center, start, end))
+            {
+                if (a.Radius == b.Radius || TaperTouches(a, b, start, end, radius)) return true;
+            }
             a = b;
         }
         return false;
     }
 
+    // On tapered edges the larger endpoint radius overestimates the contact.
+    static bool TaperTouches(Node a, Node b, Point start, Point end, double radius)
+    {
+        double Gap(double t) => Distance(a.Center + t * (b.Center - a.Center), start, end) - radius - a.Radius - t * (b.Radius - a.Radius);
+        if (Gap(0) <= 0 || Gap(1) <= 0) return true;
+        double lo = 0, hi = 1;
+        for (int j = 0; j < 30; j++)
+        {
+            var step = (hi - lo) / 3;
+            if (Gap(lo + step) < Gap(hi - step)) hi -= step; else lo += step;
+        }
+        return Gap((lo + hi) / 2) <= 0;
+    }
     static bool Crosses(Point a, Point b, Point c, Point d) =>
         Vector.CrossProduct(b - a, c - a) * Vector.CrossProduct(b - a, d - a) < 0 &&
         Vector.CrossProduct(d - c, a - c) * Vector.CrossProduct(d - c, b - c) < 0;

@@ -1,5 +1,4 @@
 ﻿using System.Drawing;
-using System.Runtime.InteropServices;
 using Forms = System.Windows.Forms;
 using static penflow.Views.Design;
 
@@ -7,22 +6,13 @@ namespace penflow.Services;
 
 internal sealed class Tray : IDisposable
 {
-    [DllImport("user32.dll")] static extern bool DestroyIcon(nint icon);
     readonly Forms.NotifyIcon tray = new();
     readonly Icon icon;
     readonly Forms.ContextMenuStrip menu = new();
     public Tray(Action<char> command)
     {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using var fill = new SolidBrush(Color.FromArgb(98, 89, 232));
-            g.FillEllipse(fill, 0, 0, 32, 32);
-            g.FillPolygon(Brushes.White, [new Point(7, 25), new Point(9, 17), new Point(20, 6), new Point(26, 12), new Point(15, 23)]);
-        }
-        var handle = bmp.GetHicon();
-        try { icon = (Icon)System.Drawing.Icon.FromHandle(handle).Clone(); } finally { DestroyIcon(handle); }
+        using var resource = System.Windows.Application.GetResourceStream(new Uri("/penflow;component/Resources/penflow.ico", UriKind.Relative)).Stream;
+        icon = new Icon(resource, 32, 32);
         tray.Icon = icon;
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) command('U'); };
         tray.ContextMenuStrip = menu;

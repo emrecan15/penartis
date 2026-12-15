@@ -98,11 +98,29 @@ public static class Shapes
             return Stroke.Path(style with { Tool = Tool.Rectangle }, [c - x - y, c + x - y, c + x + y, c - x + y, c - x - y]);
         }
         if (p.Count < 13) return null;
+        // Estimate the major axis from arc-length weighted second moments.
+        // Weighting by distance keeps slow, densely sampled corners from biasing rotation.
         var center = new Point((p.Max(q => q.X) + p.Min(q => q.X)) / 2, (p.Max(q => q.Y) + p.Min(q => q.Y)) / 2);
-        double rx = p.Max(q => q.X) - center.X, ry = p.Max(q => q.Y) - center.Y;
+        double xx = 0, xy = 0, yy = 0;
+        for (int i = 1; i < p.Count; i++)
+        {
+            var edge = p[i] - p[i - 1];
+            var m = p[i - 1] + edge * .5 - center;
+            double weight = edge.Length;
+            xx += m.X * m.X * weight; xy += m.X * m.Y * weight; yy += m.Y * m.Y * weight;
+        }
+        double angle = .5 * Math.Atan2(2 * xy, xx - yy);
+        var axis = new Vector(Math.Cos(angle), Math.Sin(angle));
+        var normal = new Vector(-axis.Y, axis.X);
+        double rx = 0, ry = 0;
+        foreach (var q in p)
+        {
+            rx = Math.Max(rx, Math.Abs((q - center) * axis));
+            ry = Math.Max(ry, Math.Abs((q - center) * normal));
+        }
         if (Math.Min(rx, ry) < 15 || Math.Min(rx, ry) < .22 * Math.Max(rx, ry)) return null;
         double winding = 0, travel = 0, errorSum = 0;
-        Vector Unit(Point q) => new((q.X - center.X) / rx, (q.Y - center.Y) / ry);
+        Vector Unit(Point q) => new(((q - center) * axis) / rx, ((q - center) * normal) / ry);
         for (int i = 1; i < p.Count; i++)
         {
             var v = Unit(p[i]);
@@ -112,10 +130,10 @@ public static class Shapes
             double turn = Vector.AngleBetween(Unit(p[i - 1]), v);
             winding += turn; travel += Math.Abs(turn);
         }
-        if (Math.Abs(winding) < 350 || travel > 425 || errorSum / p.Count > .08) return null;
+        if (!double.IsFinite(winding) || Math.Abs(winding) < 350 || travel > 425 || errorSum / p.Count > .08) return null;
         bool circle = Math.Abs(rx - ry) < .12 * Math.Max(rx, ry);
         if (circle) rx = ry = (rx + ry) / 2;
-        return Oval(style with { Tool = circle ? Tool.Circle : Tool.Ellipse }, center, new(rx, 0), new(0, ry));
+        return Oval(style with { Tool = circle ? Tool.Circle : Tool.Ellipse }, center, axis * rx, normal * ry);
     }
 }
 

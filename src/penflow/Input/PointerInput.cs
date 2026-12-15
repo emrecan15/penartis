@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using penflow.Services;
+using System.Windows;
 using System.Windows.Threading;
 using penflow.Ink;
 using penflow.ViewModels;
@@ -67,6 +68,7 @@ internal sealed class PointerInput
         doc.Finish(cancel);
     }
 
+    public Timing Durations { get; } = new();
     long ticks;
     public long Messages { get; private set; }
     public double MeanMs => 1000d * ticks / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, Messages);
@@ -74,9 +76,25 @@ internal sealed class PointerInput
     {
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         bool handled = Process(hwnd, msg, wp, lp);
-        ticks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
+        var elapsed = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+        Durations.Record(elapsed);
+        ticks += elapsed;
         Messages++;
         return handled;
+    }
+
+    void Interrupted() => Stop(tools.Current is Tool.Region or Tool.Lasso || tools.Current.IsShape());
+    internal static bool Promoted(nint info) => ((uint)info & 0xffffff00) == 0xff515700;
+    internal void History(ReadOnlySpan<PenInfo> samples, uint id)
+    {
+        // Win32 includes the latest packet first. Never append the same update twice.
+        for (int i = samples.Length - 1; i >= 0; i--)
+        {
+            ref readonly var item = ref samples[i];
+            if (item.Id != id) continue;
+            if ((item.Flags & 0x8000) != 0) { Interrupted(); return; }
+            if ((item.Flags & 4) != 0) Move(Read(item));
+        }
     }
 
     bool Process(nint hwnd, int msg, nint wp, nint lp)
@@ -89,20 +107,20 @@ internal sealed class PointerInput
             case 0x215 when owner == hwnd && pen == null: // WM_CAPTURECHANGED
             case 0x24c when owner == hwnd && pen == id: // WM_POINTERCAPTURECHANGED
             case 0x1f when owner == hwnd:
-                Stop(tools.Current == Tool.Region);
+                Interrupted();
                 return false;
             case 0x245:
             case 0x246:
             case 0x247:
                 if (!GetPointerPenInfo(id, out var info))
                 {
-                    if (pen == id) Stop();
+                    if (pen == id) Interrupted();
                     return true;
                 }
                 PointAt(new(info.Pixel.X, info.Pixel.Y));
                 if ((info.Flags & 0x8000) != 0 || (msg == 0x245 && (info.Flags & 4) == 0))
                 {
-                    if (pen == id) Stop();
+                    if (pen == id) Interrupted();
                     return true;
                 }
                 // Windows implicitly captures a pen contact until up or capture change.
@@ -119,8 +137,7 @@ internal sealed class PointerInput
                     if (count > buffer.Length) Array.Resize(ref buffer, checked((int)count));
                     if (count > 1 && GetPointerPenInfoHistory(id, ref count, buffer))
                     {
-                        for (int i = (int)count - 1; i >= 0; i--)
-                            if ((buffer[i].Flags & 4) != 0) Move(Read(buffer[i]));
+                        History(buffer.AsSpan(0, Math.Min(buffer.Length, (int)count)), id);
                     }
                     else if (msg != 0x247) Move(Read(info));
                     if (msg == 0x247) Stop();
@@ -130,7 +147,7 @@ internal sealed class PointerInput
             case 0x201:
             case 0x202:
             case 0x203:
-                if (((uint)GetMessageExtraInfo() & 0xffffff00) == 0xff515700 || pen != null) return true;
+                if (Promoted(GetMessageExtraInfo()) || pen != null) return true;
                 var xy = new XY { X = (short)lp, Y = (short)(lp >> 16) };
                 ClientToScreen(hwnd, ref xy);
                 var s = new Sample(new(xy.X, xy.Y), GetMessageTime(), 0, Device.Mouse, null);
@@ -144,15 +161,18 @@ internal sealed class PointerInput
                 }
                 else if (owner != 0)
                 {
-                    if (msg == 0x202 && tools.Current is Tool.Region or Tool.Lasso or >= Tool.Line and <= Tool.Triangle) Move(s);
-                    if (msg == 0x202 || (wp & 1) == 0 || GetCapture() != owner) Stop();
-                    else Move(s);
+                    if (GetCapture() != owner || msg != 0x202 && (wp & 1) == 0) Interrupted();
+                    else
+                    {
+                        Move(s);
+                        if (msg == 0x202) Stop();
+                    }
                 }
                 return true;
         }
         return false;
     }
 
-    static Sample Read(PenInfo p) => new(new(p.Pixel.X, p.Pixel.Y), p.Time, p.Id, Device.Pen,
+    internal static Sample Read(in PenInfo p) => new(new(p.Pixel.X, p.Pixel.Y), p.Time, p.Id, Device.Pen,
         penflow.Ink.Style.Normalize((p.Mask & 1) != 0 ? p.Pressure : null));
 }

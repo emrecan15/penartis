@@ -34,6 +34,8 @@ public sealed partial class Stroke
         var changed = style with { Width = style.Width * scale, Minimum = style.Minimum * scale };
         if (Label != null) return Text(m.Transform(Bounds.TopLeft), changed, Label);
         var copy = new Stroke(changed);
+        copy.samples.EnsureCapacity(samples.Count);
+        copy.nodes.EnsureCapacity(nodes.Count);
         foreach (var n in nodes) copy.Add(m.Transform(n.Center), n.Radius * scale);
         foreach (var s in samples) copy.samples.Add(s with { Position = m.Transform(s.Position) });
         return copy;
@@ -62,7 +64,7 @@ public sealed partial class Stroke
                 part.samples.Add(raw with
                 {
                     Position = n.Center,
-                    Pressure = raw.Pressure.HasValue && style.Tool == Tool.Pen && style.Width > style.Minimum ?
+                    Pressure = raw.Pressure.HasValue && style.Pressure && (style.Tool is Tool.Pen or Tool.Marker) && style.Width > style.Minimum ?
                     Math.Pow(Math.Clamp((2 * n.Radius - style.Minimum) / (style.Width - style.Minimum), 0, 1), 1 / style.Curve) : raw.Pressure
                 });
             }

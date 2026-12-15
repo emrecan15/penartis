@@ -1,0 +1,34 @@
+﻿$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$release = Join-Path $root 'artifacts\release'
+$stage = Join-Path $root ('artifacts\publish-' + [guid]::NewGuid())
+$compiler = @(
+    (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+    ([Environment]::GetFolderPath('ProgramFilesX86') + '\Inno Setup 6\ISCC.exe')
+) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if (!$compiler) { throw 'Install Inno Setup 6 first.' }
+New-Item -ItemType Directory -Force -Path $release | Out-Null
+dotnet publish "$root\src\penflow\penflow.csproj" -c Release -r win-x64 --self-contained true -o $stage -p:DebugType=None -p:DebugSymbols=false
+if ($LASTEXITCODE) { throw 'Publish failed.' }
+foreach ($file in 'penflow.exe','penflow.dll','hostfxr.dll','coreclr.dll','PresentationCore.dll','PresentationFramework.dll','wpfgfx_cor3.dll') {
+    if (!(Test-Path -LiteralPath (Join-Path $stage $file))) { throw "Missing $file" }
+}
+if ((Get-Item "$stage\penflow.exe").VersionInfo.ProductVersion -notmatch '^1\.0\.0(\+|$)') { throw 'Unexpected release version.' }
+& $compiler /Qp "/DPublishDir=$stage" "/O$release" "$PSScriptRoot\penflow.iss"
+if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
+$zip = Join-Path $release 'penflow-portable-x64.zip'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, "$stage.zip")
+Move-Item -LiteralPath "$stage.zip" -Destination $zip -Force
+$files = @("$release\penflow-setup-x64.exe", $zip)
+$hashes = foreach ($file in $files) {
+    $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$hash  $(Split-Path -Leaf $file)"
+}
+$hashes | Set-Content -LiteralPath "$release\SHA256SUMS.txt" -Encoding ascii
+$hashes
+# Only remove the unique publish tree created by this invocation.
+if ((Resolve-Path -LiteralPath $stage).Path -eq $stage -and (Split-Path $stage -Parent) -eq (Join-Path $root 'artifacts') -and (Split-Path $stage -Leaf) -match '^publish-[a-f0-9-]{36}$') {
+    Remove-Item -LiteralPath $stage -Recurse -Force
+}

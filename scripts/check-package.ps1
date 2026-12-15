@@ -1,0 +1,78 @@
+﻿param([switch]$Install)
+$ErrorActionPreference='Stop'
+$root=Split-Path -Parent $PSScriptRoot
+$release=Join-Path $root 'artifacts\release'
+if (Get-Process penflow -ErrorAction SilentlyContinue) { throw 'Close penflow before package checks.' }
+$work=Join-Path $root ('artifacts\qa-'+[guid]::NewGuid())
+New-Item -ItemType Directory -Path $work | Out-Null
+foreach($name in 'penflow-portable-x64.zip','penflow-setup-x64.exe'){
+    $sha=(Get-FileHash -Algorithm SHA256 -LiteralPath "$release\$name").Hash.ToLowerInvariant()
+    if((Get-Content -LiteralPath "$release\SHA256SUMS.txt") -notcontains "$sha  $name"){throw "Checksum mismatch: $name"}
+}
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::ExtractToDirectory("$release\penflow-portable-x64.zip","$work\portable")
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class PackageWindow {
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,int m,int w,int l);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr FindWindow(string cls,string name);
+    public static IntPtr Toolbar(){return FindWindow(null,"penflow");}
+}
+"@
+function Test-Distribution([string]$directory) {
+    $profile=$env:PENFLOW_PROFILE
+    $env:PENFLOW_PROFILE='1'
+    try { $app=Start-Process -FilePath "$directory\penflow.exe" -WorkingDirectory $directory -WindowStyle Hidden -PassThru }
+    finally { $env:PENFLOW_PROFILE=$profile }
+    $deadline=(Get-Date).AddSeconds(20)
+    do {
+        Start-Sleep -Milliseconds 100
+        $handle=[PackageWindow]::Toolbar()
+    } until ([PackageWindow]::IsWindowVisible($handle) -or $app.HasExited -or (Get-Date) -gt $deadline)
+    if($app.HasExited -or ![PackageWindow]::IsWindowVisible($handle)){throw 'No visible toolbar.'}
+    try {
+        Start-Sleep -Milliseconds 650
+        $app.Refresh()
+        $modules=$app.Modules | Where-Object ModuleName -in 'coreclr.dll','hostfxr.dll','wpfgfx_cor3.dll'
+        if (!($modules | Where-Object ModuleName -eq 'coreclr.dll')) {throw 'Missing runtime.'}
+        foreach($module in $modules){
+            if((Split-Path $module.FileName -Parent) -ne $directory){throw "External runtime: $($module.FileName)"}
+        }
+        "Verified visible toolbar and bundled runtime in $directory"
+    } finally {
+        [void][PackageWindow]::PostMessage($handle,0x312,88,0)
+        if(!$app.WaitForExit(8000) -or $app.ExitCode){throw 'Application did not exit cleanly.'}
+    }
+}
+Test-Distribution "$work\portable"
+if(!$Install){return}
+
+$uninstallKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{06F8CE83-BE7D-4E67-AFB3-E25F0FD2828C}_is1'
+$link=Join-Path ([Environment]::GetFolderPath('Programs')) 'penflow.lnk'
+if((Test-Path -LiteralPath $uninstallKey) -or (Test-Path -LiteralPath $link)){throw 'Use a Windows account without an existing penflow installation.'}
+$settings="$env:LOCALAPPDATA\penflow\settings.json"
+if(Test-Path $settings){$before=(Get-FileHash $settings).Hash}
+$destination="$work\installed"
+function Invoke-Setup([string]$file,[string[]]$options) {
+    $result=Start-Process -FilePath $file -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
+    if($result.ExitCode){throw "$file exited with $($result.ExitCode)"}
+}
+$flags=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+try {
+    foreach ($step in 'install','upgrade'){
+        Invoke-Setup "$release\penflow-setup-x64.exe" ($flags+@("/DIR=" + '"' + $destination + '"', '/TASKS=""', "/LOG=" + '"' + "$work\$step.log" + '"'))
+        if(!(Test-Path -LiteralPath $link)){throw 'Missing Start Menu shortcut.'}
+        if(!(Test-Path -LiteralPath $uninstallKey)){throw 'Missing uninstall key.'}
+        Test-Distribution $destination
+        "$step passed"
+    }
+}finally{
+    if(Test-Path -LiteralPath "$destination\unins000.exe"){
+        Invoke-Setup "$destination\unins000.exe" $flags
+    }
+}
+if((Test-Path "$destination\penflow.exe") -or (Test-Path -LiteralPath $link) -or (Test-Path -LiteralPath $uninstallKey)){throw 'Incomplete uninstall.'}
+if($before -and $before -ne (Get-FileHash $settings).Hash){throw 'Preferences changed.'}
+'Uninstall and settings preservation passed.'

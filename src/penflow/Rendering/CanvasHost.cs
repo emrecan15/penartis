@@ -10,7 +10,18 @@ public sealed class CanvasHost : FrameworkElement
     readonly VisualCollection children;
     readonly ContainerVisual scene = new();
     readonly ContainerVisual completed = new();
-    readonly ConditionalWeakTable<Stroke, DrawingVisual> cache = new();
+    // History owns the stroke data. Only attached visuals need a strong reference.
+    readonly ConditionalWeakTable<Stroke, WeakReference<DrawingVisual>> cache = new();
+    readonly Dictionary<Color, SolidColorBrush> brushes = new();
+    bool hudVisible;
+    DrawingVisual VisualFor(Stroke stroke)
+    {
+        if (cache.TryGetValue(stroke, out var reference) && reference.TryGetTarget(out var existing)) return existing;
+        var visual = Bake(stroke);
+        if (reference == null) cache.Add(stroke, new(visual));
+        else reference.SetTarget(visual);
+        return visual;
+    }
     ContainerVisual? live;
     Stroke? current;
     DrawingVisual? tail;
@@ -30,6 +41,7 @@ public sealed class CanvasHost : FrameworkElement
         if (bound != null) bound.Spliced -= Splice;
         bound = null;
         edits.Clear();
+        completed.Children.Clear();
     }
     void Splice(int at, int count, Stroke[] after) => edits.Enqueue((at, count, after));
 
@@ -41,8 +53,14 @@ public sealed class CanvasHost : FrameworkElement
         while (edits.TryDequeue(out var change))
         {
             int at = change.At;
+            if (change.Count == 1 && change.After.Length == 1)
+            {
+                list[at] = null;
+                list[at] = VisualFor(change.After[0]);
+                continue;
+            }
             if (change.Count > 0) list.RemoveRange(at, change.Count);
-            foreach (var s in change.After) list.Insert(at++, cache.GetValue(s, Bake));
+            foreach (var s in change.After) list.Insert(at++, VisualFor(s));
         }
     }
     void Sync(Document doc)
@@ -50,15 +68,14 @@ public sealed class CanvasHost : FrameworkElement
         if (bound != doc)
         {
             Detach();
-            completed.Children.Clear();
-            foreach (var item in doc.Strokes) completed.Children.Add(cache.GetValue(item, Bake));
+            foreach (var item in doc.Strokes) completed.Children.Add(VisualFor(item));
             bound = doc;
             doc.Spliced += Splice;
         }
         ApplyEdits();
         if (doc.Preview.IsIdentity)
         {
-            foreach (var old in transformed) cache.GetValue(old, Bake).Transform = null;
+            foreach (var old in transformed) VisualFor(old).Transform = null;
             transformed.Clear();
         }
         else
@@ -66,7 +83,7 @@ public sealed class CanvasHost : FrameworkElement
             selectionTransform.Matrix = doc.Preview;
             if (transformed.Count == 0) foreach (var s in doc.Selected)
             {
-                cache.GetValue(s, Bake).Transform = selectionTransform;
+                VisualFor(s).Transform = selectionTransform;
                 transformed.Add(s);
             }
         }
@@ -77,7 +94,7 @@ public sealed class CanvasHost : FrameworkElement
             var visuals = temporary.Children;
             foreach (var t in doc.Temporary)
             {
-                var visual = cache.GetValue(t.Ink, Bake);
+                var visual = VisualFor(t.Ink);
                 visual.Opacity = t.Alpha(now) * t.Ink.Style.Opacity;
                 while (i < visuals.Count && visuals[i] != visual) visuals.RemoveAt(i);
                 if (i == visuals.Count) visuals.Add(visual);
@@ -85,9 +102,11 @@ public sealed class CanvasHost : FrameworkElement
             }
             if (i < visuals.Count) visuals.RemoveRange(i, visuals.Count - i);
         }
+        var show = !Clean && (!doc.Selection.IsEmpty || doc.Path.Count != 0 || !doc.Region.IsEmpty || CursorStyle != null);
+        if (!show && !hudVisible) return;
+        hudVisible = show;
         using var dc = hud.RenderOpen();
-        if (Clean) return;
-        if (doc.Selection.IsEmpty && doc.Path.Count == 0 && doc.Region.IsEmpty && CursorStyle == null) return;
+        if (!show) return;
         var border = new Pen(Brushes.DodgerBlue, 2) { DashStyle = DashStyles.Dash };
         if (!doc.Selection.IsEmpty)
         {
@@ -168,7 +187,7 @@ public sealed class CanvasHost : FrameworkElement
         Draw(tail!, current, offset, count);
     }
 
-    static DrawingVisual Bake(Stroke stroke)
+    DrawingVisual Bake(Stroke stroke)
     {
         var visual = new DrawingVisual { Opacity = stroke.Style.Opacity };
         if (stroke.Label is { } label)
@@ -180,10 +199,14 @@ public sealed class CanvasHost : FrameworkElement
         return visual;
     }
 
-    static void Draw(DrawingVisual visual, Stroke stroke, int start, int end)
+    void Draw(DrawingVisual visual, Stroke stroke, int start, int end)
     {
-        var brush = new SolidColorBrush(stroke.Style.Color);
-        brush.Freeze();
+        if (!brushes.TryGetValue(stroke.Style.Color, out var brush))
+        {
+            if (brushes.Count >= 64) brushes.Clear();
+            brush = new SolidColorBrush(stroke.Style.Color);
+            brush.Freeze(); brushes.Add(stroke.Style.Color, brush);
+        }
         var geometry = new StreamGeometry { FillRule = FillRule.Nonzero };
         using (var g = geometry.Open())
         {

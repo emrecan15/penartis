@@ -11,7 +11,13 @@ internal static class Local
     static readonly string FileName = Path.Combine(Folder, "settings.json");
     public static void Log(object value)
     {
-        try { Directory.CreateDirectory(Folder); File.AppendAllText(Path.Combine(Folder, "penflow.log"), $"{DateTimeOffset.Now:O} {value}\n"); }
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            var path = Path.Combine(Folder, "penflow.log");
+            if (File.Exists(path) && new FileInfo(path).Length >= 1024 * 1024) File.Move(path, path + ".1", true);
+            File.AppendAllText(path, $"{DateTimeOffset.Now:O} {value}\n");
+        }
         catch (Exception) { }
     }
     public static Preferences Load(string? path = null)
@@ -39,7 +45,14 @@ internal static class Local
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(temp, JsonSerializer.Serialize(options, new JsonSerializerOptions { WriteIndented = true }));
-            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+            if (File.Exists(path))
+            {
+                // Keep the recovered backup through the first save after corruption.
+                bool valid = false;
+                try { valid = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path)) != null; }
+                catch (JsonException) { }
+                File.Replace(temp, path, valid ? path + ".bak" : null);
+            }
             else File.Move(temp, path);
         }
         catch (Exception e) { Log(e); }

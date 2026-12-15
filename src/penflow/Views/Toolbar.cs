@@ -25,6 +25,7 @@ internal sealed partial class Toolbar : Window
     readonly TextBlock warning = Txt("!", 14, "Focus", true);
     Border? swatch;
     bool moving;
+    double workHeight = SystemParameters.WorkArea.Height;
     string? painted;
     Tool? shown;
     bool hidden, ghost;
@@ -54,7 +55,7 @@ internal sealed partial class Toolbar : Window
             return 0;
         });
         tools.PropertyChanged += (_, _) => Refresh();
-        popup.Closed += (_, _) => { Dismissed = Environment.TickCount64; popup.Child = null; };
+        popup.Closed += (_, _) => { Dismissed = Environment.TickCount64; popup.Child = null; popup.PlacementTarget = null; };
         DpiChanged += (_, _) => Dispatcher.InvokeAsync(() => { if (!moving && IsVisible) Fit(false); });
         Rebuild();
     }
@@ -154,6 +155,7 @@ internal sealed partial class Toolbar : Window
         Refresh();
         if (IsVisible) Fit(false);
     }
+    public void RefreshHints() { shown = null; Refresh(); }
     public void Refresh()
     {
         string hex = tools.Hex;
@@ -197,6 +199,7 @@ internal sealed partial class Toolbar : Window
         var r = info.Work;
         var work = new Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
         double dpi = GetDpiForWindow(Handle) / 96d;
+        workHeight = work.Height / dpi;
         var root = (FrameworkElement)Content;
         root.LayoutTransform = Transform.Identity;
         root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -222,16 +225,27 @@ internal sealed partial class Toolbar : Window
         var scroll = new ScrollViewer
         {
             Content = content,
-            MaxHeight = Math.Max(190, SystemParameters.WorkArea.Height - 114),
+            MaxHeight = Math.Max(100, workHeight - 114),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
         var panel = Card(Col(title, Space(h: 9), scroll), 14, 15);
         panel.Width = width + 30;
         popup.PlacementTarget = anchor;
-        popup.Placement = p.Horizontal ? PlacementMode.Bottom : p.LeftHand ? PlacementMode.Right : PlacementMode.Left;
-        popup.HorizontalOffset = p.Horizontal ? 0 : p.LeftHand ? 16 : -16;
-        popup.VerticalOffset = p.Horizontal ? 17 : 0;
+        // Open towards the larger free side so the popup cannot cover the strip
+        // when WPF flips it at an edge.
+        GetWindowRect(Handle, out var box);
+        var monitor = MonitorFromPoint(new XY { X = (box.Left + box.Right) / 2, Y = (box.Top + box.Bottom) / 2 }, 2);
+        var info = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+        bool right = p.LeftHand, below = true;
+        if (GetMonitorInfoW(monitor, ref info))
+        {
+            right = info.Work.Right - box.Right > box.Left - info.Work.Left;
+            below = info.Work.Bottom - box.Bottom > box.Top - info.Work.Top;
+        }
+        popup.Placement = p.Horizontal ? (below ? PlacementMode.Bottom : PlacementMode.Top) : (right ? PlacementMode.Right : PlacementMode.Left);
+        popup.HorizontalOffset = p.Horizontal ? 0 : right ? 16 : -16;
+        popup.VerticalOffset = p.Horizontal ? below ? 17 : -17 : 0;
         popup.Child = panel;
         popup.IsOpen = true; Appear(panel);
     }

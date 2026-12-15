@@ -1,19 +1,19 @@
 ﻿using System.IO;
 using System.Text.Json;
-using PenFlow.ViewModels;
+using penflow.ViewModels;
 
-namespace PenFlow.Services;
+namespace penflow.Services;
 
 internal static class Local
 {
-    static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PenFlow");
+    static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "penflow");
     static readonly string FileName = Path.Combine(Folder, "settings.json");
     public static void Log(object value)
     {
         try
         {
             Directory.CreateDirectory(Folder);
-            File.AppendAllText(Path.Combine(Folder, "PenFlow.log"), $"{DateTimeOffset.Now:O} {value}\n");
+            File.AppendAllText(Path.Combine(Folder, "penflow.log"), $"{DateTimeOffset.Now:O} {value}\n");
         }
         catch (Exception) { /* Logging must never prevent shutdown. */ }
     }

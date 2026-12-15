@@ -1,21 +1,66 @@
-﻿using PenFlow.Ink;
-using PenFlow.ViewModels;
-using static PenFlow.Overlay.Native;
+﻿using System.Windows;
+using System.Windows.Threading;
+using penflow.Ink;
+using penflow.ViewModels;
+using static penflow.Overlay.Native;
 
-namespace PenFlow.Input;
+namespace penflow.Input;
 
-internal sealed class PointerInput(Document doc, Tools tools)
+internal sealed class PointerInput
 {
+    readonly Workspace workspace;
+    readonly Tools tools;
+    Document doc => workspace.Current;
+    readonly Hold hold = new();
+    readonly DispatcherTimer timer = new();
+    public Point? Position { get; private set; }
+    public event Action? Hover;
+    public PointerInput(Workspace workspace, Tools tools)
+    {
+        this.workspace = workspace;
+        this.tools = tools;
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            var remaining = hold.Remaining(Environment.TickCount64, tools.HoldMs);
+            if (remaining > 0) { timer.Interval = TimeSpan.FromMilliseconds(remaining); timer.Start(); }
+            else doc.Recognize();
+        };
+    }
+    void Begin(Sample s)
+    {
+        Position = s.Position;
+        doc.Begin(s, tools.Snapshot());
+        if (tools.Current == Tool.Pen)
+        {
+            hold.Reset(s.Position, Environment.TickCount64);
+            timer.Interval = TimeSpan.FromMilliseconds(tools.HoldMs);
+            timer.Start();
+        }
+    }
+    void Move(Sample s)
+    {
+        Position = s.Position;
+        if (timer.IsEnabled) hold.Observe(s.Position, Environment.TickCount64);
+        doc.Move(s, tools.Current.IsShape() && (GetKeyState(16) & 0x8000) != 0);
+        if (tools.Current == Tool.Spotlight) Hover?.Invoke();
+    }
+    void PointAt(Point p)
+    {
+        Position = p;
+        if (tools.Current is Tool.Eraser or Tool.PointEraser or Tool.Spotlight) Hover?.Invoke();
+    }
     PenInfo[] buffer = new PenInfo[32];
     nint owner;
     uint? pen;
-    public void Stop()
+    public void Stop(bool cancel = false)
     {
+        timer.Stop();
         var old = owner;
         owner = 0;
         pen = null;
         if (old != 0 && GetCapture() == old) ReleaseCapture();
-        doc.Finish();
+        doc.Finish(cancel);
     }
 
     long ticks;
@@ -39,7 +84,7 @@ internal sealed class PointerInput(Document doc, Tools tools)
             case 0x215 when owner == hwnd && pen == null: // WM_CAPTURECHANGED
             case 0x24c when owner == hwnd && pen == id: // WM_POINTERCAPTURECHANGED
             case 0x1f when owner == hwnd:
-                Stop();
+                Stop(tools.Current == Tool.Region);
                 return false;
             case 0x245:
             case 0x246:
@@ -49,6 +94,7 @@ internal sealed class PointerInput(Document doc, Tools tools)
                     if (pen == id) Stop();
                     return true;
                 }
+                PointAt(new(info.Pixel.X, info.Pixel.Y));
                 if ((info.Flags & 0x8000) != 0 || (msg == 0x245 && (info.Flags & 4) == 0))
                 {
                     if (pen == id) Stop();
@@ -60,7 +106,7 @@ internal sealed class PointerInput(Document doc, Tools tools)
                     Stop();
                     owner = hwnd;
                     pen = id;
-                    doc.Begin(Read(info), tools.Snapshot());
+                    Begin(Read(info));
                 }
                 else if (pen == id)
                 {
@@ -69,9 +115,9 @@ internal sealed class PointerInput(Document doc, Tools tools)
                     if (count > 1 && GetPointerPenInfoHistory(id, ref count, buffer))
                     {
                         for (int i = (int)count - 1; i >= 0; i--)
-                            if ((buffer[i].Flags & 4) != 0) doc.Move(Read(buffer[i]));
+                            if ((buffer[i].Flags & 4) != 0) Move(Read(buffer[i]));
                     }
-                    else if (msg != 0x247) doc.Move(Read(info));
+                    else if (msg != 0x247) Move(Read(info));
                     if (msg == 0x247) Stop();
                 }
                 return true;
@@ -83,17 +129,19 @@ internal sealed class PointerInput(Document doc, Tools tools)
                 var xy = new XY { X = (short)lp, Y = (short)(lp >> 16) };
                 ClientToScreen(hwnd, ref xy);
                 var s = new Sample(new(xy.X, xy.Y), GetMessageTime(), 0, Device.Mouse, null);
+                PointAt(s.Position);
                 if (msg is 0x201 or 0x203)
                 {
                     Stop();
                     SetCapture(hwnd);
                     owner = hwnd;
-                    doc.Begin(s, tools.Snapshot());
+                    Begin(s);
                 }
                 else if (owner != 0)
                 {
+                    if (msg == 0x202 && tools.Current is Tool.Region or Tool.Lasso or >= Tool.Line and <= Tool.Triangle) Move(s);
                     if (msg == 0x202 || (wp & 1) == 0 || GetCapture() != owner) Stop();
-                    else doc.Move(s);
+                    else Move(s);
                 }
                 return true;
         }
@@ -101,5 +149,5 @@ internal sealed class PointerInput(Document doc, Tools tools)
     }
 
     static Sample Read(PenInfo p) => new(new(p.Pixel.X, p.Pixel.Y), p.Time, p.Id, Device.Pen,
-        PenFlow.Ink.Style.Normalize((p.Mask & 1) != 0 ? p.Pressure : null));
+        penflow.Ink.Style.Normalize((p.Mask & 1) != 0 ? p.Pressure : null));
 }

@@ -1,13 +1,13 @@
-﻿# PenFlow product and architecture
+﻿# penflow product and architecture
 
-PenFlow is a native Windows 10/11 x64 desktop annotation app for daily handwriting, teaching and presentations. Preserve handwriting detail, avoid focus changes, keep controls accessible and let users return to their desktop immediately.
+penflow is a native Windows 10/11 x64 desktop annotation app for daily handwriting, teaching and presentations. Preserve handwriting detail, avoid focus changes, keep controls accessible and let users return to their desktop immediately.
 
 ## Architecture
 
 - App owns the session mutex, display lifecycle, shortcut registrations and shutdown. Toolbar binds to Tools. Preferences and diagnostics stay in Local AppData.
 - Each monitor has a nonactivating Per-Monitor V2 layered window. Mouse Mode applies WS_EX_TRANSPARENT and keeps ink visible. A separate tool window stays interactive.
 - PointerInput uses WM_POINTER pen history for device identity, pressure and chronological samples. This gives direct control of batching and capture without running WPF stylus promotion alongside it. Standard mouse messages provide pressureless input. Drivers need Windows Ink for pressure.
-- Document groups edits into reversible gestures. Stroke retains physical desktop samples and style snapshots. A bounded filter produces variable-radius nodes. CanvasHost maps pixels to DIPs, redraws a short active tail and caches frozen geometry in completed visuals. Apply opacity once per stroke.
+- Workspace keeps one Document per board. Ordered replacements group edits by gesture. A spatial grid filters candidates for swept erasing and lasso selection. Temporary marks expire outside history. Stroke retains physical desktop samples and style snapshots. A bounded filter produces variable-radius nodes. CanvasHost maps pixels to DIPs, redraws a short active tail and caches frozen geometry in completed visuals. Apply opacity once per stroke. Screen captures use physical pixel bounds. Ink export renders a clean WPF scene without controls or board backgrounds.
 - Target 144 Hz (6.94 ms per frame), under 1% idle CPU and about 150 MB or less idle private memory. Profile real presentation and resource use before considering a native renderer.
 
 ## Roadmap

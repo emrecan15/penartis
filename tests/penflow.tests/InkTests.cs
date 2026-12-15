@@ -1,12 +1,12 @@
 ﻿using System.Windows;
 using System.Windows.Media;
-using PenFlow.Ink;
-using PenFlow.Rendering;
-using PenFlow.ViewModels;
+using penflow.Ink;
+using penflow.Rendering;
+using penflow.ViewModels;
 using Xunit;
-using Style = PenFlow.Ink.Style;
+using Style = penflow.Ink.Style;
 
-namespace PenFlow.Tests;
+namespace penflow.tests;
 
 public class InkTests
 {

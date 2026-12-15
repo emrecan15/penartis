@@ -4,12 +4,12 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using PenFlow.Ink;
-using PenFlow.ViewModels;
-using static PenFlow.Overlay.Native;
+using penflow.Ink;
+using penflow.ViewModels;
+using static penflow.Overlay.Native;
 using Path = System.Windows.Shapes.Path;
 
-namespace PenFlow.Views;
+namespace penflow.Views;
 
 internal sealed class Toolbar : Window
 {
@@ -18,14 +18,19 @@ internal sealed class Toolbar : Window
     readonly List<Border> colors = [];
     readonly Tools tools;
     readonly Border eye;
-    readonly Slider opacity;
+    readonly Slider opacity, width;
+    bool updating;
+    readonly TextBlock active = new() { FontSize = 10, Foreground = Brushes.LightSkyBlue, HorizontalAlignment = HorizontalAlignment.Center };
+    public Board Board { get; set; }
+    public bool CopyOnly { get; private set; }
+    public static char Code(Tool t) => (char)(256 + (int)t);
     readonly TextBlock warning = new() { Text = "!", Foreground = Brushes.Gold, HorizontalAlignment = HorizontalAlignment.Center };
     static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(57, 99, 205));
     public nint Handle { get; }
     public Toolbar(Tools state, Action<char> command)
     {
         tools = state;
-        Title = "PenFlow";
+        Title = "penflow";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -52,6 +57,73 @@ internal sealed class Toolbar : Window
         buttons[Tool.Pen] = Add("M3 21L5 15 17 3 21 7 9 19Z M14 6L18 10", "Pen · Alt+Shift+P", 'P');
         buttons[Tool.Highlighter] = Add("M5 13L15 3 21 9 11 19Z M7 15L3 19 5 21 9 17 M12 21H21", "Highlighter · Alt+Shift+H", 'H');
         buttons[Tool.Eraser] = Add("M3 14L14 3 21 10 10 21H9Z M8 9L15 16 M9 21H21", "Eraser · Alt+Shift+E", 'E');
+        stack.Children.Add(active);
+        void Group(string icon, string tip, Action<ContextMenu> fill)
+        {
+            Border? button = null;
+            button = MakeIcon(icon, tip, () =>
+            {
+                var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Left, MinWidth = 196 };
+                fill(menu);
+                menu.IsOpen = true;
+            });
+            stack.Children.Add(button);
+        }
+        void Item(ContextMenu menu, string title, char id, bool check = false)
+        {
+            var item = new MenuItem { Header = title, IsChecked = check };
+            item.Click += (_, _) => command(id);
+            menu.Items.Add(item);
+        }
+        void Choice(ContextMenu menu, Tool tool, string? name = null) => Item(menu, name ?? tool.ToString(), Code(tool), tool == tools.Current);
+        Group("M4 4H20V19H4Z M4 12H20 M12 4V19", "Drawing tools and selection", menu =>
+        {
+            Choice(menu, Tool.Marker);
+            Choice(menu, Tool.PointEraser, "Point eraser");
+            Choice(menu, Tool.Eraser, "Stroke eraser   Alt+Shift+E");
+            Choice(menu, Tool.Text, "Text · insert or edit");
+            menu.Items.Add(new Separator());
+            Choice(menu, Tool.Lasso, "Lasso · move or resize");
+            Item(menu, "Duplicate selection   Ctrl+D", '+');
+            Item(menu, "Delete selection   Del", '-');
+        });
+        Group("M2 20L12 3 22 20Z M8 15H16", "Shapes · Shift to constrain", menu =>
+        {
+            foreach (var t in new[] { Tool.Line, Tool.Arrow, Tool.Rectangle, Tool.Ellipse, Tool.Circle, Tool.Triangle }) Choice(menu, t);
+        });
+        Group("M3 4H21V16H3Z M12 16V21 M8 21H16", "Boards and presentation", menu =>
+        {
+            Item(menu, "Desktop", '0', Board == Board.Desktop);
+            Item(menu, "Whiteboard", '1', Board == Board.White);
+            Item(menu, "Blackboard", '2', Board == Board.Black);
+            menu.Items.Add(new Separator());
+            Item(menu, "Ghost mode   Alt+Shift+G", 'G', tools.Ghosted);
+            Choice(menu, Tool.Spotlight, "Spotlight · size and darkness");
+            Choice(menu, Tool.Laser, "Laser pointer");
+            Choice(menu, Tool.Fade, "Fading ink");
+            if (tools.Last is Tool.Fade or Tool.Laser)
+            {
+                var duration = new MenuItem { Header = "Lifetime" };
+                foreach (int ms in new[] { 250, 550, 1000, 3000, 5000, 10000, 30000 })
+                {
+                    var option = new MenuItem { Header = $"{ms / 1000d:g} s", IsChecked = tools.Lifetime == ms };
+                    option.Click += (_, _) => tools.Lifetime = ms;
+                    duration.Items.Add(option);
+                }
+                menu.Items.Add(duration);
+            }
+        });
+        Group("M3 7H8L10 4H14L16 7H21V20H3Z M8 13A4 4 0 1 0 16 13A4 4 0 1 0 8 13", "Capture or export", menu =>
+        {
+            var copy = new MenuItem { Header = "Copy instead of saving", IsCheckable = true, IsChecked = CopyOnly, StaysOpenOnClick = true };
+            copy.Click += (_, _) => CopyOnly = copy.IsChecked;
+            menu.Items.Add(copy);
+            menu.Items.Add(new Separator());
+            Item(menu, "All screens", 'F');
+            Item(menu, "Toolbar monitor", 'I');
+            Item(menu, "Drag a region", 'R');
+            Item(menu, "Ink only · transparent PNG", 'A');
+        });
         var grid = new UniformGrid { Columns = 2, Margin = new(0, 6, 0, 6) };
         stack.Children.Add(grid);
         foreach (var c in Tools.Palette)
@@ -72,13 +144,13 @@ internal sealed class Toolbar : Window
             colors.Add(dot);
             grid.Children.Add(dot);
         }
-        Range("Width", 1, 64);
+        width = Range("Width", 1, 64);
         opacity = Range("Opacity", .05, 1);
         Add("M9 5L3 11 9 17 M4 11H14Q21 11 21 19", "Undo · Ctrl+Z", 'Z');
         Add("M15 5L21 11 15 17 M20 11H10Q3 11 3 19", "Redo · Ctrl+Y", 'Y');
         Add("M4 6H20 M9 3H15 M6 6L8 21H16L18 6 M12 10V17", "Clear · Alt+Shift+C", 'C');
         eye = Add("M2 12Q12 -2 22 12Q12 26 2 12Z M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12", "Hide/show · Alt+Shift+V", 'V');
-        Add("M6 6L18 18 M18 6L6 18", "Exit PenFlow", 'X');
+        Add("M6 6L18 18 M18 6L6 18", "Exit penflow", 'X');
         tools.PropertyChanged += (_, _) => Refresh();
         Refresh();
         Handle = new WindowInteropHelper(this).EnsureHandle();
@@ -117,15 +189,23 @@ internal sealed class Toolbar : Window
 
     void Refresh()
     {
+        updating = true;
+        active.Text = tools.Ghosted ? "Ghost" : tools.Current switch { Tool.PointEraser => "Point", Tool.Highlighter => "Highlight", Tool.Rectangle => "Rect", _ => tools.Current.ToString() };
+        width.Minimum = tools.Minimum;
+        width.Maximum = tools.Maximum;
+        width.Value = tools.Width;
+        opacity.Value = tools.Opacity;
+        bool erase = tools.Last is Tool.PointEraser or Tool.Eraser;
         foreach (var (tool, button) in buttons)
             button.Background = tools.Current == tool ? Accent : Brushes.Transparent;
         for (int i = 0; i < colors.Count; i++)
         {
             colors[i].BorderBrush = tools.ColorIndex == i ? Brushes.LightSkyBlue : Brushes.Transparent;
-            colors[i].IsEnabled = tools.Last != Tool.Eraser;
+            colors[i].IsEnabled = !erase;
         }
         eye.Background = tools.Hidden ? Accent : Brushes.Transparent;
-        opacity.IsEnabled = tools.Last != Tool.Eraser;
+        opacity.IsEnabled = !erase;
+        updating = false;
     }
 
     Slider Range(string name, double min, double max)
@@ -141,7 +221,11 @@ internal sealed class Toolbar : Window
             AutoToolTipPlacement = AutoToolTipPlacement.TopLeft,
             AutoToolTipPrecision = max == 1 ? 2 : 0
         };
-        slider.SetBinding(RangeBase.ValueProperty, name);
+        slider.ValueChanged += (_, _) =>
+        {
+            if (updating) return;
+            if (name == "Width") tools.Width = slider.Value; else tools.Opacity = slider.Value;
+        };
         stack.Children.Add(slider);
         return slider;
     }
@@ -164,7 +248,7 @@ internal sealed class Toolbar : Window
         var b = new Border
         {
             Child = icon,
-            Height = 37,
+            Height = 33,
             CornerRadius = new(8),
             Cursor = Cursors.Hand,
             ToolTip = tip,

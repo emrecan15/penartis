@@ -2,23 +2,24 @@
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using PenFlow.Input;
-using PenFlow.Rendering;
-using static PenFlow.Overlay.Native;
+using penflow.Input;
+using penflow.Rendering;
+using static penflow.Overlay.Native;
 
-namespace PenFlow.Overlay;
+namespace penflow.Overlay;
 
 internal sealed class Surface : Window
 {
     static readonly Brush CaptureBrush = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
     readonly nint handle;
     readonly Bounds rect;
+    public Rect Area => new(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
     public CanvasHost Host { get; } = new();
 
     public Surface(Bounds bounds, PointerInput input, Action reposition)
     {
         rect = bounds;
-        Title = "PenFlow Surface";
+        Title = "penflow Surface";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         ShowInTaskbar = ShowActivated = Focusable = false;
@@ -27,6 +28,8 @@ internal sealed class Surface : Window
         Background = Brushes.Transparent;
         Cursor = Cursors.Cross;
         Content = Host;
+        Host.Viewport = Area;
+        Closed += (_, _) => Host.Detach();
         Width = Height = 1;
         handle = new WindowInteropHelper(this).EnsureHandle();
         HwndSource.FromHwnd(handle).AddHook(
@@ -49,11 +52,11 @@ internal sealed class Surface : Window
         Host.SetViewport(rect.Left, rect.Top, GetDpiForWindow(handle) / 96d);
     }
 
-    public void Mode(bool drawing, bool hidden)
+    public void Mode(bool drawing, bool hidden, Ink.Board board = Ink.Board.Desktop)
     {
         int flags = GetWindowLongW(handle, -20) | 0x08000080; // NOACTIVATE | TOOLWINDOW
         SetWindowLongW(handle, -20, drawing ? flags & ~0x20 : flags | 0x20);
-        Background = drawing ? CaptureBrush : Brushes.Transparent;
+        Background = !hidden && board != Ink.Board.Desktop ? board == Ink.Board.White ? Brushes.White : Brushes.Black : drawing ? CaptureBrush : Brushes.Transparent;
         Host.Visibility = hidden ? Visibility.Hidden : Visibility.Visible;
     }
 }

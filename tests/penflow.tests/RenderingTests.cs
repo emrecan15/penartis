@@ -1,11 +1,11 @@
 ﻿using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using PenFlow.Ink;
-using PenFlow.Rendering;
+using penflow.Ink;
+using penflow.Rendering;
 using Xunit;
 
-namespace PenFlow.Tests;
+namespace penflow.tests;
 
 public class RenderingTests
 {

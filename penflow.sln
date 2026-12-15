@@ -5,11 +5,11 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PenFlow", "src\PenFlow\PenFlow.csproj", "{00E0A849-4079-45FF-AC99-31DDC33450E3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "penflow", "src\penflow\penflow.csproj", "{00E0A849-4079-45FF-AC99-31DDC33450E3}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PenFlow.Tests", "tests\PenFlow.Tests\PenFlow.Tests.csproj", "{52094ACB-24EE-40D5-B205-F819B507A023}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "penflow.tests", "tests\penflow.tests\penflow.tests.csproj", "{52094ACB-24EE-40D5-B205-F819B507A023}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

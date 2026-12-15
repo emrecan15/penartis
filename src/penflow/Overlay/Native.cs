@@ -1,9 +1,12 @@
 ﻿using System.Runtime.InteropServices;
 
-namespace PenFlow.Overlay;
+namespace penflow.Overlay;
 
 internal static class Native
 {
+    [DllImport(User)] internal static extern short GetKeyState(int key);
+    [DllImport(User)] internal static extern bool GetWindowRect(nint handle, out Bounds bounds);
+    [DllImport(User)] internal static extern bool GetCursorPos(out XY point);
     const string User = "user32.dll";
     [StructLayout(LayoutKind.Sequential)]
     internal struct XY { public int X, Y; }

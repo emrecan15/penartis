@@ -1,14 +1,14 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Media;
 
-namespace PenFlow.Ink;
+namespace penflow.Ink;
 
-public enum Tool { Mouse, Pen, Highlighter, Eraser }
+public enum Tool { Mouse, Pen, Highlighter, Eraser, PointEraser, Marker, Line, Arrow, Rectangle, Ellipse, Circle, Triangle, Lasso, Text, Laser, Fade, Spotlight, Region }
 public enum Device { Mouse, Pen }
 public readonly record struct Sample(Point Position, uint Time, uint Id, Device Device, double? Pressure);
 public readonly record struct Node(Point Center, double Radius);
 public record Style(Tool Tool, Color Color, double Width, double Opacity,
-    double Minimum = 1, double Curve = 1, double Smoothing = .35)
+    double Minimum = 1, double Curve = 1, double Smoothing = .35, int Lifetime = 3000)
 {
     public static double? Normalize(uint? pressure) =>
         pressure.HasValue ? Math.Min(1, pressure.Value / 1024d) : null;
@@ -18,7 +18,7 @@ public record Style(Tool Tool, Color Color, double Width, double Opacity,
         : Width;
 }
 
-public sealed class Stroke(Style style)
+public sealed partial class Stroke(Style style)
 {
     readonly List<Sample> samples = [];
     readonly List<Node> nodes = [];
@@ -43,9 +43,13 @@ public sealed class Stroke(Style style)
                 point += offset * (style.Smoothing * Math.Min(.72, 1.5 / offset.Length));
         }
         var radius = style.Diameter(sample.Pressure) / 2;
+        Add(point, radius);
+        return true;
+    }
+    void Add(Point point, double radius)
+    {
         nodes.Add(new(point, radius));
         Bounds = Rect.Union(Bounds, new Rect(point.X - radius, point.Y - radius, 2 * radius, 2 * radius));
-        return true;
     }
 
     public bool Hit(Point start, Point end, double radius)
@@ -53,6 +57,14 @@ public sealed class Stroke(Style style)
         var area = new Rect(start, end);
         area.Inflate(radius, radius);
         if (!area.IntersectsWith(Bounds)) return false;
+        if (Label != null)
+        {
+            var box = Bounds;
+            box.Inflate(radius, radius);
+            return box.Contains(start) || box.Contains(end) || Crosses(start, end, box.TopLeft, box.TopRight) ||
+                Crosses(start, end, box.TopRight, box.BottomRight) || Crosses(start, end, box.BottomRight, box.BottomLeft) ||
+                Crosses(start, end, box.BottomLeft, box.TopLeft);
+        }
         var a = nodes[0];
         foreach (var b in nodes)
         {

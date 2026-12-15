@@ -1,16 +1,16 @@
-﻿# penflow · Phase 2
+﻿# penflow · Phase 3
 
-Implemented lowercase project and executable names, independent presets, marker, two erasers, hold recognition, six shape tools, lasso transforms, editable text, boards, laser, fading ink, Ghost Mode, Spotlight and screen/PNG capture. The existing Windows settings path resolves case-insensitively. Legacy widths, colors and opacities initialize the matching presets.
+Implemented the shared WPF design system, adjustable floating toolbar and launcher, popovers, HSV/HEX colors, named presets, pressure curve and test pad, seven settings sections, configurable shortcuts, tray recovery, optional startup, English and Turkish resources, and atomic settings backup. Phase 1 and 2 drawing functionality remains available.
 
-## Local validation
+## Validation
 
-- .NET 10 Release build passed with zero warnings or errors. All 41 xUnit cases passed, including the 17 Phase 1 cases.
-- One model run created 3,000 strokes of 16 samples each in 29.38 ms. A swept point erase took 2.42 ms and a local lasso took 0.79 ms. A separate 1800×960 WPF offscreen render of 3,000 lines took 101.93 ms before PNG encoding.
-- Synthetic Windows mouse and command messages verified launch, desktop pixels, click-through hit targets, undo/redo, visibility, whole and partial erase, Ghost Mode, boards, line drawing, laser expiry, text dialog cancellation, region save cancellation and shutdown.
-- That run averaged 0.0516 ms per input message (833) and 0.1864 ms per preparation batch (87). Private memory reached 152.1 MiB after dialogs, slightly over target. The three-second idle sample recorded 0 ms of CPU time. These are short samples. Presentation latency, GPU use and sustained 144 Hz remain unverified.
+- .NET 10 Release build passed with zero warnings and errors. All 60 tests passed, including the original 41 and 19 customization cases.
+- Captured and inspected actual WPF windows in both themes and languages. Corrected toolbar sizing, popover spacing and scrollbar contrast. Verified live language and theme changes and synthetic mouse input on the test pad.
+- Repeated the Phase 2 Windows smoke workload twice. Desktop pixels and click-through hit targets, undo/redo, boards, Ghost Mode, erase, laser expiry, text and region dialog cancellation passed. An extended run also verified hiding the toolbar, second-launch recovery and settings dismissal.
+- Each matched run processed 833 input messages. Means were 0.0669 and 0.0532 ms for input, 0.1696 and 0.1612 ms for render preparation. Private memory after dialogs was 149.1 and 148.8 MiB. The extended settings run measured 166.6 MiB. Three-second idle samples recorded 0 ms of process CPU time. These figures exclude presentation latency and do not establish sustained frame rate.
 
-## Open checks
+## Remaining checks
 
-Verify physical XP-Pen, Wacom and Huion input, actual hotkeys, toolbar menus, pressure and capture loss, mixed-DPI transitions, clipboard destinations, screen capture on multiple monitors and long-session memory. Windows Ink is required for pressure. Recognition is conservative and fits axis-aligned ellipses. Lasso uses annotation centers and uniform scaling. Text erases as a whole. Protected or exclusive fullscreen content may be absent in screenshots.
+Verify physical XP-Pen, Wacom and Huion input with Windows Ink, pressure and express keys, real shortcut conflicts, tray and startup at sign-in, mixed-DPI placement and display changes, clipboard targets and 144 Hz responsiveness. Check longer sessions and memory after repeated settings visits. Recognition fits axis-aligned ellipses. Lasso uses annotation centers and uniform scaling. Protected content may be absent from screenshots.
 
-Next is Phase 3 UI and customization as scoped in PROJECT_SPEC.md.
+Next is Phase 4 optimization, testing and release.

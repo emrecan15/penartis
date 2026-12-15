@@ -4,15 +4,21 @@ using penflow.Ink;
 
 namespace penflow.ViewModels;
 
-public sealed class Preset
+public sealed record Preset
 {
     public double Width { get; set; } = 4;
     public double Opacity { get; set; } = 1;
     public int Color { get; set; }
+    public string? Hex { get; set; }
+    public bool Pressure { get; set; } = true;
+    public bool Recognize { get; set; } = true;
+    public double? Smooth { get; set; }
+    public double? Response { get; set; }
+    public double? Floor { get; set; }
     public int Lifetime { get; set; } = 3000;
 }
 
-public sealed class Preferences
+public sealed partial class Preferences
 {
     public int HoldMs { get; set; } = 500;
     public Dictionary<Tool, Preset> Presets { get; set; } = [];
@@ -48,7 +54,7 @@ public sealed class Tools(Preferences p) : INotifyPropertyChanged
     {
         if (Ghosted) { ghost = null; Hidden = false; }
         Current = tool;
-        if (Drawing) { Last = tool; Hidden = false; }
+        if (Drawing) { if (tool != Tool.Region) Last = tool; Hidden = false; }
         Refresh();
     }
     public void Toggle() => Select(Drawing ? Tool.Mouse : Last);
@@ -58,7 +64,8 @@ public sealed class Tools(Preferences p) : INotifyPropertyChanged
         Select(Tool.Mouse);
     }
     public int HoldMs => Math.Clamp(p.HoldMs, 200, 3000);
-    Preset Active
+    public Preferences Options => p;
+    public Preset Active
     {
         get
         {
@@ -69,7 +76,7 @@ public sealed class Tools(Preferences p) : INotifyPropertyChanged
                     Tool.Pen => new() { Width = p.PenWidth, Opacity = p.PenOpacity, Color = p.PenColor },
                     Tool.Highlighter => new() { Width = p.MarkerWidth, Opacity = p.MarkerOpacity, Color = p.MarkerColor },
                     Tool.Eraser or Tool.PointEraser => new() { Width = p.EraserWidth },
-                    Tool.Marker => new() { Width = 13, Color = 3 },
+                    Tool.Marker => new() { Width = 13, Color = 3, Pressure = false, Recognize = false },
                     Tool.Text => new() { Width = 32 },
                     Tool.Laser => new() { Width = 8, Lifetime = 550 },
                     Tool.Spotlight => new() { Width = 320, Opacity = .65 },
@@ -82,9 +89,23 @@ public sealed class Tools(Preferences p) : INotifyPropertyChanged
     public double Minimum => Last switch { Tool.Spotlight => 60, Tool.Text => 8, _ => 1 };
     public double Width { get => Math.Clamp(Active.Width, Minimum, Maximum); set { Active.Width = value; Refresh(); } }
     public double Opacity { get => Math.Clamp(Active.Opacity, .05, 1); set { Active.Opacity = value; Refresh(); } }
-    public int ColorIndex { get => Math.Clamp(Active.Color, 0, Palette.Length - 1); set { Active.Color = value; Refresh(); } }
+    public int ColorIndex { get => Math.Clamp(Active.Color, 0, Palette.Length - 1); set { Active.Color = value; Active.Hex = null; Refresh(); } }
     public int Lifetime { get => Math.Clamp(Active.Lifetime, 150, 60000); set { Active.Lifetime = value; Refresh(); } }
-    public Ink.Style Snapshot() => new(Current, Palette[ColorIndex], Width, Opacity,
-        Math.Clamp(p.Minimum, .1, Width), Math.Clamp(p.Curve, .1, 5), Math.Clamp(p.Smoothing, 0, 1), Lifetime);
-    void Refresh() => PropertyChanged?.Invoke(this, new(null));
+    public string Hex => Swatches.Valid(Active.Hex) ? Active.Hex! : Palette[ColorIndex].ToString()[3..].Insert(0, "#");
+    public void Paint(string hex)
+    {
+        if (!Swatches.Valid(hex)) return;
+        Active.Hex = hex.ToUpperInvariant();
+        Swatches.Remember(p.Recent, Active.Hex);
+        Refresh();
+    }
+    public void Apply(NamedPreset entry)
+    {
+        p.Presets[entry.Tool] = entry.Settings with { };
+        Select(entry.Tool);
+    }
+    public Ink.Style Snapshot() => new(Current, Swatches.Parse(Hex), Width, Opacity,
+        Math.Clamp(Active.Floor ?? p.Minimum, .1, Width), Math.Clamp(Active.Response ?? p.Curve, .1, 5),
+        Math.Clamp(Active.Smooth ?? p.Smoothing, 0, 1), Lifetime, Active.Pressure, p.Jitter);
+    public void Refresh() => PropertyChanged?.Invoke(this, new(null));
 }

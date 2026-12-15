@@ -15,6 +15,7 @@ internal sealed class PointerInput
     readonly DispatcherTimer timer = new();
     public Point? Position { get; private set; }
     public event Action? Hover;
+    public Func<bool>? DismissPanel { get; set; }
     public PointerInput(Workspace workspace, Tools tools)
     {
         this.workspace = workspace;
@@ -27,11 +28,13 @@ internal sealed class PointerInput
             else doc.Recognize();
         };
     }
+    public event Action<double?>? Pressure;
     void Begin(Sample s)
     {
         Position = s.Position;
         doc.Begin(s, tools.Snapshot());
-        if (tools.Current == Tool.Pen)
+        Pressure?.Invoke(s.Pressure);
+        if (tools.Current is Tool.Pen or Tool.Marker && tools.Active.Recognize)
         {
             hold.Reset(s.Position, Environment.TickCount64);
             timer.Interval = TimeSpan.FromMilliseconds(tools.HoldMs);
@@ -41,6 +44,7 @@ internal sealed class PointerInput
     void Move(Sample s)
     {
         Position = s.Position;
+        Pressure?.Invoke(s.Pressure);
         if (timer.IsEnabled) hold.Observe(s.Position, Environment.TickCount64);
         doc.Move(s, tools.Current.IsShape() && (GetKeyState(16) & 0x8000) != 0);
         if (tools.Current == Tool.Spotlight) Hover?.Invoke();
@@ -78,6 +82,7 @@ internal sealed class PointerInput
     bool Process(nint hwnd, int msg, nint wp, nint lp)
     {
         if (!tools.Drawing) return false;
+        if (msg is 0x201 or 0x203 or 0x246 && DismissPanel?.Invoke() == true) return true;
         uint id = (uint)(wp & 0xffff);
         switch (msg)
         {

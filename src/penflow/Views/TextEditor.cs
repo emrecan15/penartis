@@ -2,9 +2,9 @@
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using penflow.Ink;
 using penflow.ViewModels;
 using Label = penflow.Ink.Label;
+using static penflow.Views.Design;
 
 namespace penflow.Views;
 
@@ -15,51 +15,61 @@ internal sealed class TextEditor : Window
         AcceptsReturn = true,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-        Padding = new(8)
+        Padding = new(10)
     };
-    readonly CheckBox bold = new() { Content = "Bold", Margin = new(8) };
-    readonly CheckBox italic = new() { Content = "Italic", Margin = new(8) };
-    readonly Slider size = new() { Minimum = 8, Maximum = 160, Width = 100, Margin = new(6), AutoToolTipPlacement = System.Windows.Controls.Primitives.AutoToolTipPlacement.TopLeft };
-    readonly ComboBox palette = new() { Width = 56, Margin = new(4) };
-    public Label Value => new(box.Text, bold.IsChecked == true, italic.IsChecked == true);
-    public Ink.Style StyleFor(Ink.Style original) => original with { Width = size.Value, Color = Tools.Palette[palette.SelectedIndex] };
+    Color color;
+    bool bold, italic;
+    public Label Value => new(box.Text, bold, italic);
+    public Ink.Style StyleFor(Ink.Style original) => original with { Width = box.FontSize, Color = color };
     public TextEditor(Ink.Style style, Label? label)
     {
-        Title = "penflow · Text";
-        Topmost = true; ShowInTaskbar = false;
-        Width = 490; Height = 300; MinWidth = 460; MinHeight = 220;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var panel = new DockPanel { Margin = new(12) };
-        var header = new StackPanel { Orientation = Orientation.Horizontal };
-        DockPanel.SetDock(header, Dock.Top);
-        panel.Children.Add(header);
-        header.Children.Add(bold); header.Children.Add(italic); header.Children.Add(size);
-        foreach (var color in Tools.Palette) palette.Items.Add(new Border { Width = 28, Height = 14, Background = new SolidColorBrush(color) });
-        palette.SelectedIndex = Math.Max(0, Array.IndexOf(Tools.Palette, style.Color));
-        header.Children.Add(palette);
-        bold.IsChecked = label?.Bold ?? false; italic.IsChecked = label?.Italic ?? false;
-        size.Maximum = Math.Max(160, style.Width);
-        size.Minimum = Math.Min(style.Width, 8);
-        size.Value = style.Width;
-        var save = new Button { Content = "Apply", Padding = new(10, 4, 10, 4), Margin = new(4) };
-        save.Click += (_, _) => DialogResult = true;
-        header.Children.Add(save);
-        header.Children.Add(new Button { Content = "Cancel", IsCancel = true, Margin = new(4) });
-        panel.Children.Add(box);
-        box.Text = label?.Value ?? "";
+        WindowStyleFor(this);
+        Title = "penflow · " + T("Text");
+        WindowStyle = WindowStyle.None; AllowsTransparency = true;
+        Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
+        Width = 580; Height = 368; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        color = style.Color; bold = label?.Bold ?? false; italic = label?.Italic ?? false;
+        var panel = new DockPanel();
+        var header = Pair(Txt(T("Text"), 18, "Ink", true), IconButton("Close", Close, T("Close"), 32));
+        header.Background = Brushes.Transparent;
+        header.MouseLeftButtonDown += (_, _) => DragMove();
+        var boldButton = Btn(T("Bold"), () => { });
+        var italicButton = Btn(T("Italic"), () => { });
+        var palette = Row();
         void Update()
         {
-            box.FontWeight = bold.IsChecked == true ? FontWeights.Bold : FontWeights.Normal;
-            box.FontStyle = italic.IsChecked == true ? FontStyles.Italic : FontStyles.Normal;
-            box.FontSize = size.Value;
-            box.Foreground = new SolidColorBrush(Tools.Palette[palette.SelectedIndex]);
-            box.Background = palette.SelectedIndex is 1 or 2 or 4 ? Brushes.Black : Brushes.White;
+            box.FontWeight = bold ? FontWeights.Bold : FontWeights.Normal;
+            box.FontStyle = italic ? FontStyles.Italic : FontStyles.Normal;
+            Selected(boldButton, bold); Selected(italicButton, italic);
+            box.Foreground = new SolidColorBrush(color);
+            box.CaretBrush = box.Foreground;
+            box.Background = color.R * .299 + color.G * .587 + color.B * .114 > 145 ? Brushes.Black : Brushes.White;
+            foreach (Button button in palette.Children) button.BorderBrush = (Color)button.Tag == color ? B("Focus") : Brushes.Transparent;
         }
-        bold.Click += (_, _) => Update(); italic.Click += (_, _) => Update();
-        size.ValueChanged += (_, _) => Update(); palette.SelectionChanged += (_, _) => Update();
-        Update();
-        Content = panel;
+        foreach (var c in Tools.Palette.Append(style.Color).Distinct())
+        {
+            var hex = c.ToString()[3..].Insert(0, "#");
+            var b = Btn(Dot(hex, 18), () => { color = c; Update(); box.Focus(); }, hex);
+            b.Tag = c; b.Padding = new(4); palette.Children.Add(b);
+        }
+        boldButton.Click += (_, _) => { bold = !bold; Update(); box.Focus(); };
+        italicButton.Click += (_, _) => { italic = !italic; Update(); box.Focus(); };
+        var controls = Pair(Row(boldButton, italicButton), palette);
+        var size = Range("Font size", Math.Min(style.Width, 8), Math.Max(style.Width, 160), style.Width, v => box.FontSize = v, " px");
+        var top = Col(header, Space(h: 8), controls, Space(h: 6), size, Space(h: 8));
+        DockPanel.SetDock(top, Dock.Top); panel.Children.Add(top);
+        var ok = Btn(T("Apply"), () => DialogResult = true, "Ctrl + Enter", true);
+        Selected(ok, true);
+        var actions = Row(Btn(T("Cancel"), Close), Space(8), ok);
+        actions.HorizontalAlignment = HorizontalAlignment.Right; actions.Margin = new(0, 10, 0, 0);
+        DockPanel.SetDock(actions, Dock.Bottom); panel.Children.Add(actions);
+        panel.Children.Add(box); box.FontSize = style.Width; box.Text = label?.Value ?? "";
+        Update(); Content = Card(panel, 18, 15);
         Loaded += (_, _) => { Activate(); box.Focus(); box.CaretIndex = box.Text.Length; };
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) DialogResult = true; };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) DialogResult = true;
+            if (e.Key == Key.Escape) Close();
+        };
     }
 }

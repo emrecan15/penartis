@@ -8,13 +8,15 @@ public enum Device { Mouse, Pen }
 public readonly record struct Sample(Point Position, uint Time, uint Id, Device Device, double? Pressure);
 public readonly record struct Node(Point Center, double Radius);
 public record Style(Tool Tool, Color Color, double Width, double Opacity,
-    double Minimum = 1, double Curve = 1, double Smoothing = .35, int Lifetime = 3000)
+    double Minimum = 1, double Curve = 1, double Smoothing = .35, int Lifetime = 3000, bool Pressure = true, double Jitter = 0)
 {
     public static double? Normalize(uint? pressure) =>
         pressure.HasValue ? Math.Min(1, pressure.Value / 1024d) : null;
 
-    public double Diameter(double? pressure) => Tool == Tool.Pen && pressure is double p
-        ? Minimum + (Width - Minimum) * Math.Pow(Math.Clamp(p, 0, 1), Curve)
+    public static double Response(double pressure, double curve) => Math.Pow(
+        double.IsFinite(pressure) ? Math.Clamp(pressure, 0, 1) : 0, double.IsFinite(curve) ? Math.Clamp(curve, .1, 5) : 1);
+    public double Diameter(double? pressure) => Pressure && (Tool is Tool.Pen or Tool.Marker) && pressure is double p
+        ? Minimum + (Width - Minimum) * Response(p, Curve)
         : Width;
 }
 
@@ -33,7 +35,7 @@ public sealed partial class Stroke(Style style)
         var point = sample.Position;
         if (nodes.Count > 0)
         {
-            if (point == samples[^2].Position) return false;
+            if (point == samples[^2].Position || (sample.Device == Device.Pen && (point - nodes[^1].Center).LengthSquared < style.Jitter * style.Jitter)) return false;
             var delta = point - samples[^2].Position;
             // Stop filtering at sharp turns and limit the spatial lag even at high speed.
             bool corner = samples.Count > 2 &&

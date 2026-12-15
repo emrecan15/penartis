@@ -1,262 +1,271 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Input;
 using System.Windows.Media;
 using penflow.Ink;
 using penflow.ViewModels;
+using penflow.Services;
 using static penflow.Overlay.Native;
-using Path = System.Windows.Shapes.Path;
+using static penflow.Views.Design;
+using static penflow.Services.Shortcuts;
 
 namespace penflow.Views;
 
-internal sealed class Toolbar : Window
+internal sealed partial class Toolbar : Window
 {
-    readonly StackPanel stack = new();
-    readonly Dictionary<Tool, Border> buttons = [];
-    readonly List<Border> colors = [];
     readonly Tools tools;
-    readonly Border eye;
-    readonly Slider opacity, width;
-    bool updating;
-    readonly TextBlock active = new() { FontSize = 10, Foreground = Brushes.LightSkyBlue, HorizontalAlignment = HorizontalAlignment.Center };
+    readonly Action<char> command;
+    readonly Preferences p;
+    readonly StackPanel strip = new();
+    readonly Popup popup = new() { AllowsTransparency = true, StaysOpen = false };
+    readonly Dictionary<Button, Func<bool>> flags = [];
+    readonly Dictionary<Button, Func<string>> hints = [];
+    readonly TextBlock warning = Txt("!", 14, "Focus", true);
+    Border? swatch;
+    bool moving;
+    string? painted;
+    Tool? shown;
+    bool hidden, ghost;
+    Board previousBoard;
     public Board Board { get; set; }
     public bool CopyOnly { get; private set; }
-    public static char Code(Tool t) => (char)(256 + (int)t);
-    readonly TextBlock warning = new() { Text = "!", Foreground = Brushes.Gold, HorizontalAlignment = HorizontalAlignment.Center };
-    static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(57, 99, 205));
     public nint Handle { get; }
-    public Toolbar(Tools state, Action<char> command)
+    public Shortcuts Keys { get; }
+    public bool IsOpen => popup.IsOpen;
+    public long Dismissed { get; private set; }
+    public Toolbar(Tools state, Action<char> action)
     {
-        tools = state;
-        Title = "penflow";
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        Background = Brushes.Transparent;
-        ResizeMode = ResizeMode.NoResize;
-        Topmost = true;
-        ShowActivated = ShowInTaskbar = false;
-        SizeToContent = SizeToContent.WidthAndHeight;
-        DataContext = tools;
-        Content = new Border
-        {
-            Background = new SolidColorBrush(Color.FromRgb(30, 33, 42)),
-            BorderBrush = Brushes.DimGray,
-            BorderThickness = new(1),
-            CornerRadius = new(15),
-            Padding = new(7),
-            Child = stack
-        };
-        var grip = MakeIcon("M5 8H19 M5 13H19", "Drag toolbar", () => DragMove());
-        grip.Cursor = Cursors.SizeAll;
-        grip.Height = 21;
-        stack.Children.Add(grip);
-        stack.Children.Add(warning);
-        buttons[Tool.Mouse] = Add("M5 3L19 13 12 14 9 21Z", "Mouse · Alt+Shift+M", 'M');
-        buttons[Tool.Pen] = Add("M3 21L5 15 17 3 21 7 9 19Z M14 6L18 10", "Pen · Alt+Shift+P", 'P');
-        buttons[Tool.Highlighter] = Add("M5 13L15 3 21 9 11 19Z M7 15L3 19 5 21 9 17 M12 21H21", "Highlighter · Alt+Shift+H", 'H');
-        buttons[Tool.Eraser] = Add("M3 14L14 3 21 10 10 21H9Z M8 9L15 16 M9 21H21", "Eraser · Alt+Shift+E", 'E');
-        stack.Children.Add(active);
-        void Group(string icon, string tip, Action<ContextMenu> fill)
-        {
-            Border? button = null;
-            button = MakeIcon(icon, tip, () =>
-            {
-                var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Left, MinWidth = 196 };
-                fill(menu);
-                menu.IsOpen = true;
-            });
-            stack.Children.Add(button);
-        }
-        void Item(ContextMenu menu, string title, char id, bool check = false)
-        {
-            var item = new MenuItem { Header = title, IsChecked = check };
-            item.Click += (_, _) => command(id);
-            menu.Items.Add(item);
-        }
-        void Choice(ContextMenu menu, Tool tool, string? name = null) => Item(menu, name ?? tool.ToString(), Code(tool), tool == tools.Current);
-        Group("M4 4H20V19H4Z M4 12H20 M12 4V19", "Drawing tools and selection", menu =>
-        {
-            Choice(menu, Tool.Marker);
-            Choice(menu, Tool.PointEraser, "Point eraser");
-            Choice(menu, Tool.Eraser, "Stroke eraser   Alt+Shift+E");
-            Choice(menu, Tool.Text, "Text · insert or edit");
-            menu.Items.Add(new Separator());
-            Choice(menu, Tool.Lasso, "Lasso · move or resize");
-            Item(menu, "Duplicate selection   Ctrl+D", '+');
-            Item(menu, "Delete selection   Del", '-');
-        });
-        Group("M2 20L12 3 22 20Z M8 15H16", "Shapes · Shift to constrain", menu =>
-        {
-            foreach (var t in new[] { Tool.Line, Tool.Arrow, Tool.Rectangle, Tool.Ellipse, Tool.Circle, Tool.Triangle }) Choice(menu, t);
-        });
-        Group("M3 4H21V16H3Z M12 16V21 M8 21H16", "Boards and presentation", menu =>
-        {
-            Item(menu, "Desktop", '0', Board == Board.Desktop);
-            Item(menu, "Whiteboard", '1', Board == Board.White);
-            Item(menu, "Blackboard", '2', Board == Board.Black);
-            menu.Items.Add(new Separator());
-            Item(menu, "Ghost mode   Alt+Shift+G", 'G', tools.Ghosted);
-            Choice(menu, Tool.Spotlight, "Spotlight · size and darkness");
-            Choice(menu, Tool.Laser, "Laser pointer");
-            Choice(menu, Tool.Fade, "Fading ink");
-            if (tools.Last is Tool.Fade or Tool.Laser)
-            {
-                var duration = new MenuItem { Header = "Lifetime" };
-                foreach (int ms in new[] { 250, 550, 1000, 3000, 5000, 10000, 30000 })
-                {
-                    var option = new MenuItem { Header = $"{ms / 1000d:g} s", IsChecked = tools.Lifetime == ms };
-                    option.Click += (_, _) => tools.Lifetime = ms;
-                    duration.Items.Add(option);
-                }
-                menu.Items.Add(duration);
-            }
-        });
-        Group("M3 7H8L10 4H14L16 7H21V20H3Z M8 13A4 4 0 1 0 16 13A4 4 0 1 0 8 13", "Capture or export", menu =>
-        {
-            var copy = new MenuItem { Header = "Copy instead of saving", IsCheckable = true, IsChecked = CopyOnly, StaysOpenOnClick = true };
-            copy.Click += (_, _) => CopyOnly = copy.IsChecked;
-            menu.Items.Add(copy);
-            menu.Items.Add(new Separator());
-            Item(menu, "All screens", 'F');
-            Item(menu, "Toolbar monitor", 'I');
-            Item(menu, "Drag a region", 'R');
-            Item(menu, "Ink only · transparent PNG", 'A');
-        });
-        var grid = new UniformGrid { Columns = 2, Margin = new(0, 6, 0, 6) };
-        stack.Children.Add(grid);
-        foreach (var c in Tools.Palette)
-        {
-            int index = colors.Count;
-            var dot = new Border
-            {
-                Width = 21,
-                Height = 21,
-                Margin = new(1),
-                CornerRadius = new(11),
-                BorderThickness = new(2),
-                Background = new SolidColorBrush(c),
-                Cursor = Cursors.Hand,
-                ToolTip = c.ToString()
-            };
-            dot.MouseLeftButtonDown += (_, _) => tools.ColorIndex = index;
-            colors.Add(dot);
-            grid.Children.Add(dot);
-        }
-        width = Range("Width", 1, 64);
-        opacity = Range("Opacity", .05, 1);
-        Add("M9 5L3 11 9 17 M4 11H14Q21 11 21 19", "Undo · Ctrl+Z", 'Z');
-        Add("M15 5L21 11 15 17 M20 11H10Q3 11 3 19", "Redo · Ctrl+Y", 'Y');
-        Add("M4 6H20 M9 3H15 M6 6L8 21H16L18 6 M12 10V17", "Clear · Alt+Shift+C", 'C');
-        eye = Add("M2 12Q12 -2 22 12Q12 26 2 12Z M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12", "Hide/show · Alt+Shift+V", 'V');
-        Add("M6 6L18 18 M18 6L6 18", "Exit penflow", 'X');
-        tools.PropertyChanged += (_, _) => Refresh();
-        Refresh();
+        tools = state; p = tools.Options; command = action;
+        WindowStyleFor(this);
+        Title = "penflow"; WindowStyle = WindowStyle.None; AllowsTransparency = true;
+        Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
+        ShowActivated = false; SizeToContent = SizeToContent.WidthAndHeight;
+        Width = 55; Height = 55; SizeToContent = SizeToContent.Manual;
         Handle = new WindowInteropHelper(this).EnsureHandle();
+        Keys = new(p, Handle);
         SetWindowLongW(Handle, -20, GetWindowLongW(Handle, -20) | 0x08000080);
         HwndSource.FromHwnd(Handle).AddHook((nint h, int m, nint w, nint l, ref bool handled) =>
         {
             if (m == 0x312) { handled = true; command((char)w); }
+            if (m == 0x8051) { handled = true; command('U'); }
             if (m == 0x21) { handled = true; return 3; }
             return 0;
         });
-
-        Border Add(string path, string tip, char key)
-        {
-            var b = MakeIcon(path, tip, () => command(key));
-            stack.Children.Add(b);
-            return b;
-        }
+        tools.PropertyChanged += (_, _) => Refresh();
+        popup.Closed += (_, _) => { Dismissed = Environment.TickCount64; popup.Child = null; };
+        DpiChanged += (_, _) => Dispatcher.InvokeAsync(() => { if (!moving && IsVisible) Fit(false); });
+        Rebuild();
     }
+    string Hint(string title, char id)
+    {
+        var chord = Keys.Get(id);
+        return T(title) + (chord.Key == 0 ? "" : "   " + chord);
+    }
+    void Drag()
+    {
+        Dismiss();
+        moving = true;
+        try { DragMove(); } finally { moving = false; Fit(true); }
+    }
+    public void Rebuild()
+    {
+        shown = null; painted = null; Dismiss(); if (strip.Parent is Border previous) previous.Child = null; strip.Children.Clear(); flags.Clear(); hints.Clear(); swatch = null;
+        strip.Orientation = p.Horizontal ? Orientation.Horizontal : Orientation.Vertical;
+        int size = p.Compact ? 34 : 39;
+        var shell = Card(strip, 5, 15);
+        var shadow = new Border { CornerRadius = new(16), Background = new SolidColorBrush(Color.FromArgb(42, 0, 0, 0)), Padding = new(1, 1, 1, 3), Child = shell };
+        Content = shadow;
+        var grip = new Border
+        {
+            Background = Brushes.Transparent,
+            Cursor = Cursors.SizeAll,
+            ToolTip = T("Drag toolbar"),
+            Child = Icon("Grip", 19, "Muted"),
+            Height = p.Horizontal ? size : 22,
+            Width = p.Horizontal ? 22 : size
+        };
+        if (!p.Horizontal) grip.Child.RenderTransform = new RotateTransform(90, 9.5, 9.5);
+        grip.MouseLeftButtonDown += (_, e) => { e.Handled = true; Drag(); };
+        strip.Children.Add(grip);
+        Button Add(string icon, string label, Action<Button> run, Func<bool>? selected = null, char id = '\0')
+        {
+            Button? b = null;
+            b = IconButton(icon, () => run(b!), T(label), size);
+            b.Focusable = false;
+            hints[b] = () => Hint(label, id);
+            if (selected != null) flags[b] = selected;
+            strip.Children.Add(b); return b;
+        }
+        void Divide() => strip.Children.Add(new Border { Background = B("Line"), Width = p.Horizontal ? 1 : size - 12, Height = p.Horizontal ? size - 12 : 1, Margin = new(p.Horizontal ? 4 : 0, p.Horizontal ? 0 : 4, p.Horizontal ? 4 : 0, p.Horizontal ? 0 : 4) });
+        void ToolButton(Tool tool, char id, string title)
+        {
+            var b = Add(tool.ToString(), title, anchor =>
+            {
+                if (tools.Current == tool) Quick(anchor);
+                else command(id);
+            }, () => tools.Current == tool, id);
+            b.MouseRightButtonUp += (_, e) => { e.Handled = true; command(id); Quick(b); };
+        }
+        void Collapse() { p.Collapsed = !p.Collapsed; Rebuild(); Fit(false); }
+        if (p.Collapsed)
+        {
+            var open = Add("Pen", "Expand toolbar", _ => Collapse(), () => true);
+            open.MouseRightButtonUp += (_, _) => command('M');
+        }
+        else
+        {
+            Add("Collapse", "Collapse", _ => Collapse());
+            strip.Children.Add(warning);
+            Add("Mouse", "Mouse mode", _ => command('M'), () => !tools.Drawing, 'M');
+            Divide();
+            ToolButton(Tool.Pen, 'P', "Pen");
+            if (!p.Compact) ToolButton(Tool.Marker, Code(Tool.Marker), "Marker");
+            ToolButton(Tool.Highlighter, 'H', "Highlighter");
+            var erasers = Add("Eraser", "Erasers", b =>
+            {
+                if (tools.Current is Tool.Eraser or Tool.PointEraser) Quick(b);
+                else command(p.Eraser == Tool.Eraser ? 'E' : Code(Tool.PointEraser));
+            }, () => tools.Current is Tool.Eraser or Tool.PointEraser, 'E');
+            erasers.MouseRightButtonUp += (_, e) => { e.Handled = true; command(p.Eraser == Tool.Eraser ? 'E' : Code(Tool.PointEraser)); Quick(erasers); };
+            Add("Lasso", "Lasso", b => { if (tools.Current == Tool.Lasso) SelectionMenu(b); else command(Code(Tool.Lasso)); }, () => tools.Current == Tool.Lasso, Code(Tool.Lasso));
+            Add("Shape", "Shapes", ShapeMenu, () => tools.Current.IsShape());
+            if (!p.Compact) ToolButton(Tool.Text, Code(Tool.Text), "Text");
+            var color = Add("Pen", "Tool settings", Quick);
+            swatch = Dot(tools.Hex, 23);
+            color.Content = new Border { Child = swatch, Padding = new(2), BorderBrush = B("Line"), BorderThickness = new(1), CornerRadius = new(18) };
+            Divide();
+            Add("Undo", "Undo", _ => command('Z'), null, 'Z');
+            Add("Redo", "Redo", _ => command('Y'), null, 'Y');
+            if (!p.Compact) Add("Clear", "Clear", _ => command('C'), null, 'C');
+            Divide();
+            Add("Laser", "Presentation", Presentation, () => tools.Current is Tool.Laser or Tool.Fade or Tool.Spotlight || tools.Ghosted);
+            Add("Board", "Boards", Boards, () => Board != Board.Desktop);
+            Add("Capture", "Capture", Screens);
+            Add("More", "More", More, () => p.Compact && tools.Current is Tool.Marker or Tool.Text);
+            Add("Settings", "Settings", _ => command('S'), null, 'S');
+        }
+        if (p.LeftHand && p.Horizontal)
+        {
+            var reversed = strip.Children.Cast<UIElement>().Reverse().ToList();
+            strip.Children.Clear(); foreach (var item in reversed) strip.Children.Add(item);
+        }
+        Refresh();
+        if (IsVisible) Fit(false);
+    }
+    public void Refresh()
+    {
+        string hex = tools.Hex;
+        if (swatch != null && painted != hex) { swatch.Background = BrushOf(hex); painted = hex; }
+        if (shown == tools.Current && hidden == tools.Hidden && previousBoard == Board && ghost == tools.Ghosted) return;
+        shown = tools.Current; hidden = tools.Hidden; previousBoard = Board; ghost = tools.Ghosted;
+        foreach (var (b, active) in flags) Selected(b, active());
+        foreach (var (b, hint) in hints) b.ToolTip = hint();
 
+    }
     public void Warn(string keys)
     {
-        warning.Visibility = keys.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        warning.ToolTip = "Unavailable shortcuts: " + keys;
+        var old = warning.Visibility;
+        warning.Visibility = keys.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        warning.HorizontalAlignment = HorizontalAlignment.Center;
+        warning.ToolTip = T("Unavailable shortcuts") + " · " + keys + (Keys.Emergency ? " · " + T("Escape returns to Mouse mode") : "");
+        if (old != warning.Visibility && IsVisible) Fit(false);
+    }
+    public void Recover()
+    {
+        p.Collapsed = false; Rebuild(); Show(); Fit(false);
+        SetWindowPos(Handle, -1, 0, 0, 0, 0, 0x13);
     }
     public void Home()
     {
-        stack.LayoutTransform = new ScaleTransform(1, 1);
-        UpdateLayout();
-        var area = SystemParameters.WorkArea;
-        double scale = Math.Min(1, (area.Height - 40) / Math.Max(1, stack.DesiredSize.Height));
-        stack.LayoutTransform = new ScaleTransform(scale, scale);
-        UpdateLayout();
-        Left = area.Right - ActualWidth - 16;
-        Top = area.Top + Math.Max(0, (area.Height - ActualHeight) / 2);
-    }
-
-    void Refresh()
-    {
-        updating = true;
-        active.Text = tools.Ghosted ? "Ghost" : tools.Current switch { Tool.PointEraser => "Point", Tool.Highlighter => "Highlight", Tool.Rectangle => "Rect", _ => tools.Current.ToString() };
-        width.Minimum = tools.Minimum;
-        width.Maximum = tools.Maximum;
-        width.Value = tools.Width;
-        opacity.Value = tools.Opacity;
-        bool erase = tools.Last is Tool.PointEraser or Tool.Eraser;
-        foreach (var (tool, button) in buttons)
-            button.Background = tools.Current == tool ? Accent : Brushes.Transparent;
-        for (int i = 0; i < colors.Count; i++)
+        if (p.Restore && p.X.HasValue && p.Y.HasValue)
+            SetWindowPos(Handle, -1, p.X.Value, p.Y.Value, 0, 0, 0x11);
+        else
         {
-            colors[i].BorderBrush = tools.ColorIndex == i ? Brushes.LightSkyBlue : Brushes.Transparent;
-            colors[i].IsEnabled = !erase;
+            Left = SystemParameters.WorkArea.Left + 30; Top = SystemParameters.WorkArea.Top + 30;
         }
-        eye.Background = tools.Hidden ? Accent : Brushes.Transparent;
-        opacity.IsEnabled = !erase;
-        updating = false;
+        Fit(false, !p.Restore || !p.X.HasValue);
     }
-
-    Slider Range(string name, double min, double max)
+    void Fit(bool save, bool home = false)
     {
-        stack.Children.Add(new TextBlock { Text = name, FontSize = 10, Foreground = Brushes.LightGray, Margin = new(3, 2, 0, 0) });
-        var slider = new Slider
-        {
-            Minimum = min,
-            Maximum = max,
-            Width = 54,
-            ToolTip = name,
-            IsMoveToPointEnabled = true,
-            AutoToolTipPlacement = AutoToolTipPlacement.TopLeft,
-            AutoToolTipPrecision = max == 1 ? 2 : 0
-        };
-        slider.ValueChanged += (_, _) =>
-        {
-            if (updating) return;
-            if (name == "Width") tools.Width = slider.Value; else tools.Opacity = slider.Value;
-        };
-        stack.Children.Add(slider);
-        return slider;
+        if (moving || !IsVisible) return;
+        GetWindowRect(Handle, out var rect);
+        var info = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+        var monitor = MonitorFromPoint(new XY { X = (rect.Left + rect.Right) / 2, Y = (rect.Top + rect.Bottom) / 2 }, 2);
+        if (!GetMonitorInfoW(monitor, ref info)) return;
+        var r = info.Work;
+        var work = new Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+        double dpi = GetDpiForWindow(Handle) / 96d;
+        var root = (FrameworkElement)Content;
+        root.LayoutTransform = Transform.Identity;
+        root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double scale = Math.Min(p.Scale, Math.Min((work.Height - 10) / root.DesiredSize.Height, (work.Width - 10) / root.DesiredSize.Width) / dpi);
+        var natural = root.DesiredSize;
+        Width = Math.Ceiling(natural.Width * scale);
+        Height = Math.Ceiling(natural.Height * scale);
+        root.LayoutTransform = new ScaleTransform(scale, scale);
+        UpdateLayout();
+        var size = new Size(ActualWidth * dpi, ActualHeight * dpi);
+        var target = new Point(rect.Left, rect.Top);
+        if (home) target = p.Horizontal ? new(work.Left + (work.Width - size.Width) / 2, work.Top + 22) :
+            new(p.LeftHand ? work.Left + 18 : work.Right - size.Width - 18, work.Top + (work.Height - size.Height) / 2);
+        var pos = Preferences.Place(work, size, target, p.Snap && save);
+        SetWindowPos(Handle, -1, (int)pos.X, (int)pos.Y, 0, 0, 0x11);
+        if (save || home) { p.X = (int)pos.X; p.Y = (int)pos.Y; }
     }
-
-    static Border MakeIcon(string path, string tip, Action action)
+    public void Dismiss() { popup.IsOpen = false; }
+    void ShowPanel(Button anchor, string name, StackPanel content, int width = 234)
     {
-        var icon = new Path
+        var close = IconButton("Close", Dismiss, T("Close"), 30);
+        var title = Pair(Txt(T(name), 16, "Ink", true), close);
+        var scroll = new ScrollViewer
         {
-            Data = Geometry.Parse(path),
-            Stroke = Brushes.White,
-            StrokeThickness = 1.8,
-            StrokeLineJoin = PenLineJoin.Round,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            Width = 24,
-            Height = 24,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
+            Content = content,
+            MaxHeight = Math.Max(190, SystemParameters.WorkArea.Height - 114),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
-        var b = new Border
-        {
-            Child = icon,
-            Height = 33,
-            CornerRadius = new(8),
-            Cursor = Cursors.Hand,
-            ToolTip = tip,
-            Background = Brushes.Transparent
-        };
-        b.MouseLeftButtonDown += (_, e) => { e.Handled = true; action(); };
-        b.MouseEnter += (_, _) => icon.Stroke = Brushes.LightSkyBlue;
-        b.MouseLeave += (_, _) => icon.Stroke = Brushes.White;
-        return b;
+        var panel = Card(Col(title, Space(h: 9), scroll), 14, 15);
+        panel.Width = width + 30;
+        popup.PlacementTarget = anchor;
+        popup.Placement = p.Horizontal ? PlacementMode.Bottom : p.LeftHand ? PlacementMode.Right : PlacementMode.Left;
+        popup.HorizontalOffset = p.Horizontal ? 0 : p.LeftHand ? 16 : -16;
+        popup.VerticalOffset = p.Horizontal ? 17 : 0;
+        popup.Child = panel;
+        popup.IsOpen = true; Appear(panel);
+    }
+    Button Entry(string name, char id, Action? action = null, bool selected = false, string? icon = null)
+    {
+        var chord = Keys.Get(id);
+        var button = Btn(Pair(Row(Icon(icon ?? name, 17), Space(10), Txt(T(name))), Txt(chord.Key == 0 ? "" : chord.ToString(), 11, "Muted")),
+            () => { Dismiss(); if (action != null) action(); else command(id); });
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch; button.MinHeight = 38; button.Padding = new(9, 5, 9, 5);
+        Selected(button, selected); return button;
+    }
+    void ShapeMenu(Button b)
+    {
+        var list = Col();
+        foreach (var t in Enum.GetValues<Tool>().Where(Shapes.IsShape)) list.Children.Add(Entry(t.ToString(), Code(t), null, tools.Current == t));
+        ShowPanel(b, "Shapes", list);
+    }
+    void Boards(Button b) => ShowPanel(b, "Boards", Col(Entry("Desktop", '0', null, Board == Board.Desktop), Entry("Whiteboard", '1', null, Board == Board.White),
+        Entry("Blackboard", '2', null, Board == Board.Black), Entry("Show or hide ink", 'V', null, tools.Hidden)));
+    void Presentation(Button b) => ShowPanel(b, "Presentation", Col(Entry("Laser", Code(Tool.Laser), null, tools.Current == Tool.Laser),
+        Entry("Fading ink", Code(Tool.Fade), null, tools.Current == Tool.Fade, "Fade"), Entry("Spotlight", Code(Tool.Spotlight), null, tools.Current == Tool.Spotlight),
+        Entry("Ghost mode", 'G', null, tools.Ghosted)));
+    void SelectionMenu(Button b) => ShowPanel(b, "Lasso", Col(Entry("Duplicate", '+'), Entry("Delete", '-')));
+    void Screens(Button b) => ShowPanel(b, "Capture", Col(Entry("All screens", 'F'), Entry("Current monitor", 'I', icon: "Board"),
+        Entry("Region", 'R'), Entry("Transparent PNG", 'A'), Toggle("Copy instead of saving", CopyOnly, v => CopyOnly = v)));
+    void More(Button b)
+    {
+        var items = Col();
+        if (p.Compact) { items.Children.Add(Entry("Marker", Code(Tool.Marker))); items.Children.Add(Entry("Text", Code(Tool.Text))); items.Children.Add(Entry("Clear", 'C')); }
+        items.Children.Add(Entry("Presets", 'Q'));
+        items.Children.Add(Entry("Rotate", '\0', () => { p.Horizontal = !p.Horizontal; Rebuild(); }));
+        items.Children.Add(Entry("Show or hide toolbar", 'B', icon: "Show or hide ink"));
+        if (p.MinimizeToTray) items.Children.Add(Entry("Minimize", '\0', Close, icon: "Collapse"));
+        items.Children.Add(Entry("Exit", 'X'));
+        ShowPanel(b, "More", items);
     }
 }

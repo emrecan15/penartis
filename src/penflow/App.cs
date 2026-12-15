@@ -10,6 +10,7 @@ using penflow.Services;
 using penflow.ViewModels;
 using penflow.Views;
 using static penflow.Overlay.Native;
+using static penflow.Views.Design;
 
 namespace penflow;
 
@@ -22,7 +23,8 @@ internal sealed class App : Application
     bool modal;
     readonly Preferences preferences = Local.Load();
     readonly List<Surface> surfaces = [];
-    readonly HashSet<char> registered = [];
+    readonly Tray tray;
+    int presetIndex;
     readonly Tools tools;
     readonly PointerInput input;
     readonly Toolbar bar;
@@ -33,7 +35,12 @@ internal sealed class App : Application
     static void Main()
     {
         using var mutex = new Mutex(true, @"Local\penflow.Desktop", out bool first);
-        if (!first) return;
+        if (!first)
+        {
+            var existing = FindWindowW(0, "penflow");
+            if (existing != 0) PostMessageW(existing, 0x8051, 0, 0);
+            return;
+        }
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Local.Log(e.ExceptionObject);
         AppContext.SetSwitch("Switch.System.Windows.Input.Stylus.DisableStylusAndTouchSupport", true);
         try { new App().Run(); }
@@ -43,14 +50,23 @@ internal sealed class App : Application
     App()
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Theme(preferences);
         tools = new(preferences);
         input = new(workspace, tools);
         input.Hover += Schedule;
         bar = new(tools, Command);
+        input.DismissPanel = () =>
+        {
+            if (bar.IsOpen) { bar.Dismiss(); return true; }
+            return bar.Dismissed > 0 && Environment.TickCount64 - bar.Dismissed < 100;
+        };
+        tray = new(Command);
         MainWindow = bar;
+        bar.Closing += (_, e) => { if (!closing && preferences.MinimizeToTray) { e.Cancel = true; Dispatcher.InvokeAsync(() => { if (!closing) bar.Hide(); }); } };
+        SystemEvents.UserPreferenceChanged += OnTheme;
         bar.Closed += (_, _) => Shutdown();
         Attach();
-        tools.PropertyChanged += (_, _) => Schedule();
+        tools.PropertyChanged += (_, _) => { if (tools.Current is Tool.Eraser or Tool.PointEraser or Tool.Spotlight) Schedule(); };
         animation.Tick += (_, _) =>
         {
             doc.Temporary.RemoveAll(t => t.Alpha(Environment.TickCount64) <= 0);
@@ -61,11 +77,18 @@ internal sealed class App : Application
         {
             bar.Show();
             Displays();
+            tools.Select(preferences.DefaultTool);
+            if (!preferences.StartDrawing) tools.Select(Tool.Mouse);
+            Sync();
             SystemEvents.DisplaySettingsChanged += DisplayChanged;
             Local.Log($"WPF tier {RenderCapability.Tier >> 16}, layered windows, render mode {RenderOptions.ProcessRenderMode}");
         };
     }
 
+    void OnTheme(object sender, UserPreferenceChangedEventArgs args)
+    {
+        if (preferences.Theme == "System") Dispatcher.InvokeAsync(() => { if (!closing) { Theme(preferences); bar.Rebuild(); } });
+    }
     void DisplayChanged(object? sender, EventArgs args) => Dispatcher.InvokeAsync(Displays);
     void Displays()
     {
@@ -141,7 +164,7 @@ internal sealed class App : Application
     {
         Dispatcher.InvokeAsync(() =>
         {
-            if (modal || closing) return;
+            if (modal || closing || tools.Current != Tool.Text) return;
             input.Stop();
             modal = true; Sync();
             try
@@ -188,7 +211,7 @@ internal sealed class App : Application
             }
             else
             {
-                var save = new SaveFileDialog { Filter = "PNG image|*.png", DefaultExt = ".png", FileName = $"penflow-{DateTime.Now:yyyyMMdd-HHmmss}.png" };
+                var save = new SaveFileDialog { Filter = T("PNG image") + "|*.png", DefaultExt = ".png", FileName = $"penflow-{DateTime.Now:yyyyMMdd-HHmmss}.png" };
                 if (save.ShowDialog(bar) == true)
                 {
                     var path = save.FileName;
@@ -199,7 +222,7 @@ internal sealed class App : Application
         catch (Exception ex)
         {
             Local.Log(ex);
-            MessageBox.Show(bar, ex.Message, "penflow · Capture failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(bar, T("Could not capture or save the image."), "penflow · " + T("Capture failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -212,9 +235,34 @@ internal sealed class App : Application
         }
     }
 
+    void SettingsWindow(int section)
+    {
+        modal = true;
+        Sync();
+        bool wasVisible = bar.IsVisible;
+        bar.Hide();
+        bool oldHand = preferences.LeftHand;
+        try
+        {
+            var settings = new Settings(tools, bar.Keys, () => (
+                doc.Strokes.Count, input.MeanMs, 1000d * prepTicks / Stopwatch.Frequency / Math.Max(1, batches)), section);
+            settings.ShowDialog();
+        }
+        finally
+        {
+            modal = false;
+            if (tools.Current != Tool.Lasso) doc.Deselect();
+            if (oldHand != preferences.LeftHand) preferences.X = preferences.Y = null;
+            bar.Rebuild();
+            if (wasVisible) { bar.Show(); bar.Home(); RaiseBar(); }
+            Sync(); Local.Save(preferences);
+        }
+    }
+
     void Command(char key)
     {
-        if (modal) return;
+        if (modal || closing) return;
+        if (bar.IsOpen) { bar.Dismiss(); if (key == '!') return; }
         var wasRegion = tools.Current == Tool.Region;
         input.Stop(key == '!' || wasRegion);
         if (wasRegion) tools.Select(beforeRegion);
@@ -224,7 +272,7 @@ internal sealed class App : Application
                 case 'D': tools.Toggle(); break;
                 case '!':
                     doc.Deselect();
-                    if (!registered.Contains('M')) tools.Select(Tool.Mouse);
+                    if (bar.Keys.Emergency) tools.Select(Tool.Mouse);
                     break;
                 case 'M': tools.Select(Tool.Mouse); break;
                 case 'P': tools.Select(Tool.Pen); break;
@@ -240,7 +288,20 @@ internal sealed class App : Application
                 case '0': case '1': case '2': Switch((Board)(key - '0')); break;
                 case 'F': case 'I': case 'A': TakeShot(key, Rect.Empty); return;
                 case 'R': beforeRegion = tools.Current; tools.Select(Tool.Region); break;
-                case 'X': Shutdown(); return;
+                case 'B': if (bar.IsVisible) bar.Hide(); else bar.Recover(); break;
+                case 'U': bar.Recover(); break;
+                case 'S': SettingsWindow(0); return;
+                case 'J': SettingsWindow(7); return;
+                case 'Q': SettingsWindow(8); return;
+                case '>': tools.Width = Math.Min(tools.Maximum, tools.Width + 1); break;
+                case '<': tools.Width = Math.Max(tools.Minimum, tools.Width - 1); break;
+                case 'K':
+                    var list = preferences.Favorites;
+                    if (list.Count > 0) tools.Paint(list[(list.IndexOf(tools.Hex) + 1) % list.Count]);
+                    break;
+                case 'N':
+                    if (preferences.Library.Count > 0) tools.Apply(preferences.Library[presetIndex++ % preferences.Library.Count]); break;
+                case 'X': closing = true; Shutdown(); return;
             }
         if (tools.Current != Tool.Lasso && !tools.Ghosted) doc.Deselect();
         Sync();
@@ -249,26 +310,13 @@ internal sealed class App : Application
     void Sync()
     {
         foreach (var s in surfaces) s.Mode(tools.Drawing && !modal, tools.Hidden, workspace.Board);
-        List<string> failed = [];
-        void Bind(char id, uint modifiers, uint vk, string name, bool enabled = true)
+        if (modal) bar.Keys.Suspend();
+        else
         {
-            if (!enabled || modal)
-            {
-                if (registered.Remove(id)) UnregisterHotKey(bar.Handle, id);
-            }
-            else if (!registered.Contains(id))
-            {
-                if (RegisterHotKey(bar.Handle, id, modifiers | 0x4000, vk)) registered.Add(id);
-                else failed.Add(name);
-            }
+            bar.Warn(bar.Keys.Sync(tools.Current));
+            bar.Refresh();
+            tray.Update(tools.Drawing);
         }
-        foreach (var c in "DMPHECVG") Bind(c, 5, c, "Alt+Shift+" + c);
-        foreach (var c in "ZY") Bind(c, 2, c, "Ctrl+" + c, tools.Drawing);
-        Bind('!', 0, 27, "Escape", tools.Drawing);
-        Bind('+', 2, 'D', "Ctrl+D", tools.Current == Tool.Lasso);
-        Bind('-', 0, 46, "Delete", tools.Current == Tool.Lasso);
-        if (!modal && tools.Drawing && !registered.Contains('M') && registered.Contains('!')) failed.Add("(use Escape)");
-        bar.Warn(string.Join(", ", failed));
         Schedule();
     }
 
@@ -278,7 +326,9 @@ internal sealed class App : Application
         animation.Stop();
         SystemEvents.DisplaySettingsChanged -= DisplayChanged;
         input.Stop();
-        foreach (var key in registered) UnregisterHotKey(bar.Handle, key);
+        SystemEvents.UserPreferenceChanged -= OnTheme;
+        bar.Keys.Suspend();
+        tray.Dispose();
         Local.Save(preferences);
         using var process = Process.GetCurrentProcess();
         Local.Log($"Strokes={doc.Strokes.Count}, private MiB={process.PrivateMemorySize64 / 1048576d:F1}, " +

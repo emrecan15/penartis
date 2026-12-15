@@ -172,7 +172,7 @@ public sealed class Document
 
     public bool Recognize()
     {
-        if (last == null || Active?.Style.Tool != Tool.Pen || Shapes.Recognize(Active) is not Stroke shape) return false;
+        if (last == null || Active?.Style.Tool is not (Tool.Pen or Tool.Marker) || Shapes.Recognize(Active) is not Stroke shape) return false;
         recognized = Active = shape;
         pivot = new(shape.Bounds.Left + shape.Bounds.Width / 2, shape.Bounds.Top + shape.Bounds.Height / 2);
         if (shape.Style.Tool != Tool.Line) origin = last.Value.Position;

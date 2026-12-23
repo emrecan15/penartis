@@ -17,6 +17,50 @@ internal sealed partial class Settings
 {
     void Tablet()
     {
+        string L(string en, string tr) =>
+            p.Language == "tr" ? tr : en;
+
+        var cursorModes = new[] { "Arrow", "Cross", "Custom" };
+        var cursorStatus = Txt(
+            p.PenCursorFile == null
+                ? L("No custom cursor selected", "Özel imleç seçilmedi")
+                : L("Custom cursor saved", "Özel imleç kaydedildi"),
+            12, "Muted");
+
+        Group(L("Pen cursor", "Kalem imleci"),
+            Pick(
+                [L("Default", "Varsayılan"),
+                 L("Crosshair", "Artı"),
+                 L("Custom", "Özel")],
+                Math.Max(0, Array.IndexOf(cursorModes, p.PenCursorMode)),
+                i => p.PenCursorMode = cursorModes[i]),
+            Btn(L("Choose cursor (.ani / .cur)",
+                  "İmleç seç (.ani / .cur)"), () =>
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    Filter = "Cursor files (*.ani;*.cur)|*.ani;*.cur",
+                    CheckFileExists = true
+                };
+
+                if (dialog.ShowDialog(this) != true) return;
+
+                try
+                {
+                    p.PenCursorFile =
+                        penflow.Services.PenCursor.Import(dialog.FileName);
+                    p.PenCursorMode = "Custom";
+                    Navigate(2);
+                }
+                catch (Exception)
+                {
+                    cursorStatus.Text = L(
+                        "Could not load cursor.",
+                        "İmleç yüklenemedi.");
+                }
+            }, null, true),
+            cursorStatus);
+
         var pen = new Tools(p); pen.Select(Tool.Pen);
         var style = pen.Active;
         var graph = new Canvas { Width = 218, Height = 116, Background = Brushes.Transparent, Cursor = Cursors.Hand };

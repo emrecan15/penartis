@@ -1,13 +1,13 @@
 ﻿#define AppVersion "1.0.0"
 [Setup]
 AppId={{06F8CE83-BE7D-4E67-AFB3-E25F0FD2828C}
-AppName=penflow
+AppName=PenFlow
 AppVersion={#AppVersion}
-AppPublisher=penflow
+AppPublisher=PenFlow
 AppPublisherURL=https://github.com/emrecan15/penflow
 VersionInfoVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\penflow
-DefaultGroupName=penflow
+DefaultGroupName=PenFlow
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 PrivilegesRequired=lowest
@@ -34,8 +34,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\penflow"; Filename: "{app}\penflow.exe"
-Name: "{autodesktop}\penflow"; Filename: "{app}\penflow.exe"; Tasks: desktopicon
+Name: "{autoprograms}\PenFlow"; Filename: "{app}\penflow.exe"
+Name: "{autodesktop}\PenFlow"; Filename: "{app}\penflow.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\penflow.exe"; Description: "{cm:LaunchProgram,penflow}"; Flags: nowait postinstall skipifsilent

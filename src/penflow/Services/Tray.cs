@@ -35,7 +35,7 @@ internal sealed class Tray : IDisposable
     }
     public void Update(bool drawing)
     {
-        tray.Text = "penflow · " + T(drawing ? "Drawing mode" : "Mouse mode");
+        tray.Text = "PenFlow · " + T(drawing ? "Drawing mode" : "Mouse mode");
         ((Forms.ToolStripMenuItem)menu.Items[1]).Checked = drawing;
         ((Forms.ToolStripMenuItem)menu.Items[2]).Checked = !drawing;
     }

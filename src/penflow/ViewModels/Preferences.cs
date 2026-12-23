@@ -9,6 +9,8 @@ namespace penflow.ViewModels;
 public record NamedPreset(string Name, Tool Tool, Preset Settings);
 public sealed partial class Preferences
 {
+    public string PenCursorMode { get; set; } = "Cross";
+    public string? PenCursorFile { get; set; }
     public string Theme { get; set; } = "System";
     public string Accent { get; set; } = "#6259E8";
     public string Language { get; set; } = "en";

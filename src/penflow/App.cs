@@ -324,7 +324,12 @@ internal sealed class App : Application
 
     void Sync()
     {
-        foreach (var s in surfaces) s.Mode(tools.Drawing && !modal, tools.Hidden, workspace.Board);
+        foreach (var s in surfaces)
+            s.Mode(tools.Drawing && !modal, tools.Hidden, workspace.Board);
+
+        PenCursor.Apply(
+            surfaces, preferences,
+            tools.Current == Tool.Pen && !modal);
         if (modal) bar.Keys.Suspend();
         else
         {

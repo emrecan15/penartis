@@ -52,7 +52,7 @@ internal sealed partial class Settings : Window
         var side = new DockPanel { Width = 216, Background = B("Side"), Margin = new(0) };
         DockPanel.SetDock(side, Dock.Left);
         var logo = Card(Icon("Pen", 22, "Ink"), 7, 11, "Tint");
-        var brand = Row(logo, Space(11), Txt("penflow", 21, "Ink", true));
+        var brand = Row(logo, Space(11), Txt("PenFlow", 21, "Ink", true));
         brand.Margin = new(20, 22, 0, 26);
         var links = Col(brand);
         for (int i = 0; i < sections.Length; i++)

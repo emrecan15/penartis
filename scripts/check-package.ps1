@@ -22,6 +22,10 @@ public class PackageWindow {
 }
 "@
 function Test-Distribution([string]$directory) {
+    $metadata=(Get-Item "$directory\penflow.exe").VersionInfo
+    $version=([xml](Get-Content -Raw "$root\src\penflow\penflow.csproj")).Project.PropertyGroup.Version
+    if ($metadata.ProductVersion -ne $version -or $metadata.ProductName -cne 'PenFlow' -or
+        $metadata.CompanyName -cne 'Emre Can' -or $metadata.FileDescription -cne 'PenFlow') {throw 'Unexpected executable metadata.'}
     $profile=$env:PENFLOW_PROFILE
     $env:PENFLOW_PROFILE='1'
     try { $app=Start-Process -FilePath "$directory\penflow.exe" -WorkingDirectory $directory -WindowStyle Hidden -PassThru }
@@ -65,6 +69,9 @@ try {
         Invoke-Setup "$release\penflow-setup-x64.exe" ($flags+@("/DIR=" + '"' + $destination + '"', '/TASKS=""', "/LOG=" + '"' + "$work\$step.log" + '"'))
         if(!(Test-Path -LiteralPath $link)){throw 'Missing Start Menu shortcut.'}
         if(!(Test-Path -LiteralPath $uninstallKey)){throw 'Missing uninstall key.'}
+        $entry=Get-ItemProperty -LiteralPath $uninstallKey
+        if ($entry.DisplayName -cne 'PenFlow' -or $entry.Publisher -cne 'Emre Can' -or
+            $entry.DisplayVersion -ne (Get-Item "$destination\penflow.exe").VersionInfo.ProductVersion){throw 'Unexpected Installed Apps metadata.'}
         Test-Distribution $destination
         "$step passed"
     }

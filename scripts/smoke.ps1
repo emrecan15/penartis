@@ -1,4 +1,4 @@
-﻿param([string]$Exe='src/penflow/bin/Release/net10.0-windows/penflow.exe',[int]$Cycles=0)
+﻿param([string]$Exe='src/penflow/bin/Release/net10.0-windows/penflow.exe',[int]$Cycles=0,[switch]$CheckCursor)
 $ErrorActionPreference='Stop'
 if(Get-Process penflow -ErrorAction SilentlyContinue){throw 'Exit penflow before running desktop QA.'}
 Add-Type -AssemblyName System.Windows.Forms
@@ -6,6 +6,15 @@ Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public class Probe {
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+[DllImport("user32.dll")] static extern IntPtr LoadCursor(IntPtr module,int id);
+[DllImport("user32.dll")] static extern bool GetCursorInfo(ref CursorInfo info);
+[StructLayout(LayoutKind.Sequential)]
+struct CursorInfo {public int Size,Flags; public IntPtr Cursor; public int X,Y;}
+public static bool Crosshair(){
+ var info=new CursorInfo {Size=Marshal.SizeOf(typeof(CursorInfo))};
+ return GetCursorInfo(ref info) && info.Flags==1 && info.Cursor==LoadCursor(IntPtr.Zero,32515);
+}
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint key);
 [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
@@ -72,6 +81,7 @@ $form.Show()
 $env:PENFLOW_PROFILE='1'
 $timer=[Diagnostics.Stopwatch]::StartNew()
 $foreground=[Probe]::GetForegroundWindow()
+$original=[Windows.Forms.Cursor]::Position
 $p=Start-Process $Exe -WindowStyle Hidden -PassThru
 try {
 $env:PENFLOW_PROFILE=$null
@@ -86,7 +96,23 @@ if(![Probe]::Owned($bar,$p.Id)){throw 'Unexpected toolbar owner'}
 "Ctrl+Z free in mouse mode $([Probe]::Available($form.Handle,2,90))"
 "Alt+Shift+M registered $(-not [Probe]::Available($form.Handle,5,77))"
 Measure-Pixel
+if ($CheckCursor) {
+    [void][Probe]::SetCursorPos(300,300)
+    Start-Sleep -Milliseconds 150
+}
 Send-Tool P
+if ($CheckCursor) {
+    if (![Probe]::Crosshair()) {throw 'Stationary Pen activation failed.'}
+    $rect=New-Object int[] 4
+    [void][Probe]::GetWindowRect($bar,$rect)
+    [void][Probe]::SetCursorPos(($rect[0]+25),($rect[1]+90))
+    Start-Sleep -Milliseconds 180
+    if ([Probe]::Crosshair()) {throw 'Drawing cursor leaked to toolbar.'}
+    [void][Probe]::SetCursorPos(300,300)
+    Start-Sleep -Milliseconds 180
+    if (![Probe]::Crosshair()) {throw 'Cursor lost on surface re-entry.'}
+    'Windows cursor activation and re-entry passed.'
+}
 $h=[Probe]::WindowFromPoint(1288490189100L)
 "foreground preserved $($foreground -eq [Probe]::GetForegroundWindow()) Ctrl+Z registered $(-not [Probe]::Available($form.Handle,2,90))"
 "surface $h"; [Probe]::Bar($bar)
@@ -129,7 +155,7 @@ Send-Tool ([char]269)
 [void][Probe]::PostMessage($h,0x201,1,19661100)
 [void][Probe]::PostMessage($h,0x202,0,19661100)
 Start-Sleep -Milliseconds 700
-$editor=[Probe]::Find('penflow · Text')
+$editor=[Probe]::Find('PenFlow · Text')
 "editor $editor"
 "Ctrl+Z free during text edit $([Probe]::Available($form.Handle,2,90))"
 if([Probe]::Owned($editor,$p.Id)){[void][Probe]::PostMessage($editor,16,0,0)}
@@ -146,7 +172,7 @@ $p.Refresh()
 for($n=1;$n -le $Cycles;$n++){
     Send-Tool S
     Start-Sleep -Milliseconds 200
-    $settings=[Probe]::Find('penflow · Settings')
+    $settings=[Probe]::Find('PenFlow · Settings')
     if(![Probe]::Owned($settings,$p.Id)){throw 'No settings window'}
     [void][Probe]::PostMessage($settings,16,0,0)
     Start-Sleep -Milliseconds 250
@@ -163,6 +189,7 @@ $p.Refresh()
 } finally {
 if([Probe]::Owned($bar,$p.Id)){Send-Tool X}
 if(!$p.WaitForExit(5000)){throw 'Did not exit'}
+if ($CheckCursor) {[void][Probe]::SetCursorPos($original.X,$original.Y)}
 $form.Close()
 Start-Sleep -Milliseconds 500
 Get-Content "$env:LOCALAPPDATA/penflow/penflow.log" -Tail 3

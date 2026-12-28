@@ -1,6 +1,6 @@
-﻿# penflow product and architecture
+﻿# PenFlow product and architecture
 
-penflow is a native Windows 10/11 x64 desktop annotation app for daily handwriting, teaching and presentations. Preserve handwriting detail, avoid focus changes, keep controls accessible and let users return to their desktop immediately.
+PenFlow is a native Windows 10/11 x64 desktop annotation app for daily handwriting, teaching and presentations. Preserve handwriting detail, avoid focus changes, keep controls accessible and let users return to their desktop immediately.
 
 ## Architecture
 
@@ -9,6 +9,7 @@ penflow is a native Windows 10/11 x64 desktop annotation app for daily handwriti
 - PointerInput uses WM_POINTER pen history for device identity, pressure and chronological samples. This gives direct control of batching and capture without running WPF stylus promotion alongside it. Standard mouse messages provide pressureless input. Drivers need Windows Ink for pressure.
 - Workspace keeps one Document per board. Ordered replacements group edits by gesture. A spatial grid filters candidates for swept erasing and lasso selection. Temporary marks expire outside history. Stroke retains physical desktop samples and style snapshots. A bounded filter produces variable-radius nodes. CanvasHost maps pixels to DIPs, redraws a short active tail and caches frozen geometry in completed visuals. Apply opacity once per stroke. Screen captures use physical pixel bounds. Ink export renders a clean WPF scene without controls or board backgrounds.
 - Shared WPF control templates and theme resources style the toolbar, popovers and settings. English labels key the Turkish resource map. The test pad reuses PointerInput, Document and CanvasHost.
+- Pen cursors use the same selection on the test pad and every drawing surface. Handle native cursor requests locally. Mouse Mode leaves cursor ownership with the underlying app.
 - The notification icon can recover the toolbar. Shortcut recording probes Windows before changing stored bindings. Startup is opt-in for the current Windows user. Preferences use an atomic JSON replacement and one backup.
 - Target 144 Hz (6.94 ms per frame), under 1% idle CPU and about 150 MB or less idle private memory. Profile real presentation and resource use before considering a native renderer.
 

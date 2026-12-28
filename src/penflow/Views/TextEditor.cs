@@ -24,7 +24,7 @@ internal sealed class TextEditor : Window
     public TextEditor(Ink.Style style, Label? label)
     {
         WindowStyleFor(this);
-        Title = "penflow · " + T("Text");
+        Title = "PenFlow · " + T("Text");
         WindowStyle = WindowStyle.None; AllowsTransparency = true;
         Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
         Width = 580; Height = 368; WindowStartupLocation = WindowStartupLocation.CenterScreen;

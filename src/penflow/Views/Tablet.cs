@@ -6,6 +6,7 @@ using System.Windows.Shapes;
 using System.Windows.Input;
 using penflow.Ink;
 using penflow.Input;
+using penflow.Services;
 using penflow.Rendering;
 using penflow.ViewModels;
 using static penflow.Views.Design;
@@ -17,49 +18,46 @@ internal sealed partial class Settings
 {
     void Tablet()
     {
-        string L(string en, string tr) =>
-            p.Language == "tr" ? tr : en;
-
-        var cursorModes = new[] { "Arrow", "Cross", "Custom" };
-        var cursorStatus = Txt(
-            p.PenCursorFile == null
-                ? L("No custom cursor selected", "Özel imleç seçilmedi")
-                : L("Custom cursor saved", "Özel imleç kaydedildi"),
-            12, "Muted");
-
-        Group(L("Pen cursor", "Kalem imleci"),
-            Pick(
-                [L("Default", "Varsayılan"),
-                 L("Crosshair", "Artı"),
-                 L("Custom", "Özel")],
-                Math.Max(0, Array.IndexOf(cursorModes, p.PenCursorMode)),
-                i => p.PenCursorMode = cursorModes[i]),
-            Btn(L("Choose cursor (.ani / .cur)",
-                  "İmleç seç (.ani / .cur)"), () =>
+        var host = new CanvasHost { ClipToBounds = true };
+        var preview = new Border { Background = B("Base"), Height = 110, Child = host, CornerRadius = new(9), ClipToBounds = true, ForceCursor = true };
+        string[] modes = ["Arrow", "Cross", "Custom"];
+        var cursorStatus = Txt("", 12, "Muted");
+        bool available = cursors.Refresh(p);
+        void UpdatePreview()
+        {
+            preview.Cursor = cursors.Resolve(p);
+            if (preview.IsMouseOver) Mouse.UpdateCursor();
+            cursorStatus.Text = available ? T("Custom cursor saved") :
+                p.PenCursorMode == "Custom" || p.PenCursorFile != null
+                    ? T("Cursor unavailable. Custom uses Crosshair.") : T("No custom cursor selected");
+        }
+        UpdatePreview();
+        var selector = new Border();
+        void SelectMode() => selector.Child = Pick(["Default", "Crosshair", "Custom"],
+            Array.IndexOf(modes, p.PenCursorMode), i => { p.PenCursorMode = modes[i]; UpdatePreview(); });
+        SelectMode();
+        Group("Pen cursor", selector,
+            Btn(T("Choose cursor (.ani / .cur)"), () =>
             {
                 var dialog = new Microsoft.Win32.OpenFileDialog
                 {
-                    Filter = "Cursor files (*.ani;*.cur)|*.ani;*.cur",
+                    Filter = T("Cursor files") + " (*.ani;*.cur)|*.ani;*.cur",
                     CheckFileExists = true
                 };
-
                 if (dialog.ShowDialog(this) != true) return;
-
                 try
                 {
-                    p.PenCursorFile =
-                        penflow.Services.PenCursor.Import(dialog.FileName);
-                    p.PenCursorMode = "Custom";
-                    Navigate(2);
+                    cursors.Import(p, dialog.FileName);
+                    available = true;
+                    SelectMode();
+                    UpdatePreview();
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    cursorStatus.Text = L(
-                        "Could not load cursor.",
-                        "İmleç yüklenemedi.");
+                    Local.Log(ex.Message);
+                    cursorStatus.Text = T("Cannot load cursor. Previous selection kept.");
                 }
-            }, null, true),
-            cursorStatus);
+            }, null, true), cursorStatus);
 
         var pen = new Tools(p); pen.Select(Tool.Pen);
         var style = pen.Active;
@@ -99,8 +97,6 @@ internal sealed partial class Settings
         graph.MouseMove += (_, e) => { if (graph.IsMouseCaptured) Custom(e.GetPosition(graph)); };
         graph.MouseLeftButtonUp += (_, _) => graph.ReleaseMouseCapture();
 
-        var host = new CanvasHost { ClipToBounds = true };
-        var preview = new Border { Background = B("Base"), Height = 110, Child = host, CornerRadius = new(9), ClipToBounds = true, Cursor = Cursors.Cross };
         var board = new Workspace();
         var input = new PointerInput(board, pen);
         var pressure = Txt(T("No pen data"), 12, "Muted");

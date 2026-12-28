@@ -1,4 +1,14 @@
-﻿# penflow 1.0.0 · release candidate
+﻿# PenFlow 1.0.1
+
+Native input consumed mouse movement before WPF could update the cursor. Windows could still route the stationary cursor to the previous app until the transparent layer became interactive. Surfaces now answer client cursor requests and ask Windows to reassess the hit target on mode changes. The captured popup and test pad share the same selection. Imported handles are released on replacement and shutdown. Successful saves retain the current and backup imports.
+
+- Release build clean, 87 tests passed. Run scripts/smoke.ps1 with -CheckCursor on a single primary display to verify Windows cursor handles using actual pointer movement. This moves the pointer and restores its position.
+- On one Windows desktop, verified 16 consecutive stationary Pen activations, toolbar return, popup capture and dismissal, color and width changes, Default and Crosshair in the test pad, .ani and .cur imports, tool transitions, click-through, foreground focus and single-instance recovery. Confirmed the saved .ani selection across installed and portable launches and missing-file fallback. The original settings and backup were restored byte-for-byte.
+- The matched 12-cycle smoke workload processed 852 messages with two peak strokes. Input mean/p95 measured 0.0370/0.0678 ms and rendering preparation 0.1049/0.4296 ms. Allocations were 21.47 MiB, private memory 186.7 MiB, working set 262.3 MiB and handles 1,909. These single-run measurements exclude input-to-display latency.
+- Verified the PenFlow 1.0.1 wizard and upgraded an existing 1.0.0 installation in place. One Windows uninstall entry showed PenFlow, Emre Can and 1.0.1. Settings, backup, four QA cursor files and install location were unchanged. The portable build loaded its bundled runtime. Both packages are unsigned.
+- Still check visible animation on hardware, physical tablet hover and pressure, mixed-DPI displays, sign-in launch and clean Windows machines without .NET. The extended memory workload remains above target.
+
+## PenFlow 1.0.0 · release candidate
 
 All four planned phases implemented. Windows x64 self-contained installer and portable ZIP are unsigned. Phase 4 added rotated ellipse fitting, ink coverage for concave lassos, tapered stroke hits, dot pressure and release endpoint fixes, capture interruption handling, resume recovery, per-monitor popover positioning and a shared app/tray icon. Logs rotate at 1 MiB. History keeps original edits while detached visuals can be collected.
 

@@ -34,13 +34,21 @@ internal sealed partial class Toolbar : Window
     public bool CopyOnly { get; private set; }
     public nint Handle { get; }
     public Shortcuts Keys { get; }
+    public event Action? PopupClosed;
+    public Func<Cursor?>? OutsideCursor { get; set; }
+    UIElement? popupRoot;
+    void QueryOutside(object sender, QueryCursorEventArgs e)
+    {
+        // StaysOpen=false gives the popup mouse capture even outside its bounds.
+        if (OutsideCursor?.Invoke() is { } cursor) { e.Cursor = cursor; e.Handled = true; }
+    }
     public bool IsOpen => popup.IsOpen;
     public long Dismissed { get; private set; }
     public Toolbar(Tools state, Action<char> action)
     {
         tools = state; p = tools.Options; command = action;
         WindowStyleFor(this);
-        Title = "penflow"; WindowStyle = WindowStyle.None; AllowsTransparency = true;
+        Title = "PenFlow"; WindowStyle = WindowStyle.None; AllowsTransparency = true;
         Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
         ShowActivated = false; SizeToContent = SizeToContent.WidthAndHeight;
         Width = 55; Height = 55; SizeToContent = SizeToContent.Manual;
@@ -55,7 +63,20 @@ internal sealed partial class Toolbar : Window
             return 0;
         });
         tools.PropertyChanged += (_, _) => Refresh();
-        popup.Closed += (_, _) => { Dismissed = Environment.TickCount64; popup.Child = null; popup.PlacementTarget = null; };
+        popup.Opened += (_, _) =>
+        {
+            popupRoot = PresentationSource.FromVisual(popup.Child)?.RootVisual as UIElement;
+            popupRoot?.AddHandler(Mouse.QueryCursorEvent, new QueryCursorEventHandler(QueryOutside), true);
+        };
+        popup.Closed += (_, _) =>
+        {
+            popupRoot?.RemoveHandler(Mouse.QueryCursorEvent, new QueryCursorEventHandler(QueryOutside));
+            popupRoot = null;
+            Dismissed = Environment.TickCount64;
+            popup.Child = null;
+            popup.PlacementTarget = null;
+            PopupClosed?.Invoke();
+        };
         DpiChanged += (_, _) => Dispatcher.InvokeAsync(() => { if (!moving && IsVisible) Fit(false); });
         Rebuild();
     }

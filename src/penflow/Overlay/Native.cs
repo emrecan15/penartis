@@ -13,6 +13,8 @@ internal static class Native
     [DllImport(User)] internal static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
     [DllImport(User)] internal static extern nint FindWindowW(nint cls, [MarshalAs(UnmanagedType.LPWStr)] string title);
     [DllImport(User)] internal static extern bool PostMessageW(nint window, int message, nint w, nint l);
+    [DllImport(User)] internal static extern nint SetCursor(nint cursor);
+    [DllImport(User)] internal static extern nint WindowFromPoint(XY point);
     const string User = "user32.dll";
     [StructLayout(LayoutKind.Sequential)]
     internal struct XY { public int X, Y; }

@@ -13,6 +13,7 @@ namespace penflow.Views;
 
 internal sealed partial class Settings : Window
 {
+    readonly PenCursor cursors;
     readonly Tools tools;
     readonly Preferences p;
     readonly Shortcuts keys;
@@ -25,8 +26,9 @@ internal sealed partial class Settings : Window
     char? recording;
     Action? release;
     readonly TextBlock status = Txt("", 12, "Focus", true);
-    public Settings(Tools state, Shortcuts bindings, Func<(int, double, double)> stats, int start = 0)
+    public Settings(Tools state, Shortcuts bindings, PenCursor cursorManager, Func<(int, double, double)> stats, int start = 0)
     {
+        cursors = cursorManager;
         tools = state; p = tools.Options; keys = bindings; metrics = stats;
         WindowStyleFor(this);
         WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
@@ -34,7 +36,7 @@ internal sealed partial class Settings : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Width = Math.Min(884, SystemParameters.WorkArea.Width - 16);
         Height = Math.Min(798, SystemParameters.WorkArea.Height - 20);
-        Title = "penflow · " + T("Settings");
+        Title = "PenFlow · " + T("Settings");
         section = start;
         Loaded += (_, _) => { Activate(); Appear(this); };
         Closed += (_, _) => release?.Invoke();
@@ -64,7 +66,7 @@ internal sealed partial class Settings : Window
             btn.Margin = new(12, 2, 12, 2); btn.Height = 42; btn.Padding = new(12, 0, 4, 0);
             links.Children.Add(btn); nav[id] = btn;
         }
-        var version = Txt("penflow   /   " + Version(), 12, "Muted");
+        var version = Txt("PenFlow   /   " + Version(), 12, "Muted");
         version.Margin = new(24, 10, 0, 23); DockPanel.SetDock(version, Dock.Bottom);
         side.Children.Add(version);
         side.Children.Add(new ScrollViewer { Content = links, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -151,7 +153,7 @@ internal sealed partial class Settings : Window
             Toggle("Restore toolbar position", p.Restore, v => p.Restore = v));
         Group("Language", Pair(Txt(T("Interface language")), Pick(["English", "Türkçe"], p.Language == "tr" ? 1 : 0, i =>
         {
-            p.Language = i == 1 ? "tr" : "en"; Title = "penflow · " + T("Settings"); Build();
+            p.Language = i == 1 ? "tr" : "en"; Title = "PenFlow · " + T("Settings"); Build();
         })));
         Group("Quick access", Txt(T("Click the tray icon to restore the toolbar. Select a drawing tool twice to open its controls."), 13, "Muted"),
             Pair(Txt(T("Show or hide toolbar")), Txt(keys.Get('B').ToString(), 13, "Focus", true)),
@@ -211,7 +213,7 @@ internal sealed partial class Settings : Window
             try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
             catch (Exception e) { Local.Log(e); status.Text = T("Could not open this location."); }
         }
-        Group("penflow", Txt(T("Version") + " " + Version(), 14, "Muted"),
+        Group("PenFlow", Txt(T("Version") + " " + Version() + "   ·   Emre Can", 14, "Muted"),
             Btn("github.com/emrecan15/penflow", () => Open("https://github.com/emrecan15/penflow"), null, true),
             Btn(T("Open log folder"), () => Open(Local.Folder), null, true));
     }

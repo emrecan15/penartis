@@ -123,7 +123,12 @@ public class ReleaseTests
     public void ReleaseVersionAndIcon()
     {
         var assembly = typeof(Document).Assembly;
-        Assert.Equal(new Version(1, 0, 0, 0), assembly.GetName().Version);
+        var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location);
+        Assert.Equal("PenFlow", info.ProductName);
+        Assert.Equal("PenFlow", info.FileDescription);
+        Assert.Equal("Emre Can", info.CompanyName);
+        Assert.Equal(assembly.GetName().Version!.ToString(3), info.ProductVersion);
+        Assert.Equal(assembly.GetName().Version!.ToString(), info.FileVersion);
         using var resources = new System.Resources.ResourceReader(assembly.GetManifestResourceStream("penflow.g.resources")!);
         Assert.Contains(resources.Cast<System.Collections.DictionaryEntry>(), entry => (string)entry.Key == "resources/penflow.ico");
     }

@@ -37,6 +37,11 @@ internal static class Local
         }
         return new();
     }
+    internal static string? LoadBackupCursor(string path)
+    {
+        if (!File.Exists(path)) return null;
+        return JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path))?.PenCursorFile;
+    }
     public static void Save(Preferences options, string? path = null)
     {
         path ??= FileName;
@@ -54,6 +59,7 @@ internal static class Local
                 File.Replace(temp, path, valid ? path + ".bak" : null);
             }
             else File.Move(temp, path);
+            PenCursor.Prune(path, options.PenCursorFile);
         }
         catch (Exception e) { Log(e); }
     }

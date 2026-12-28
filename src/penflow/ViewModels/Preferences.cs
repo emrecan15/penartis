@@ -57,6 +57,9 @@ public sealed partial class Preferences
     }
     public void Normalize()
     {
+        if (!PenCursor.ValidName(PenCursorFile)) PenCursorFile = null;
+        if (PenCursorMode is not ("Cross" or "Arrow" or "Custom") ||
+            PenCursorMode == "Custom" && PenCursorFile == null) PenCursorMode = "Cross";
         if (Theme is not ("System" or "Dark" or "Light")) Theme = "System";
         if (Language != "tr") Language = "en";
         if (!Swatches.Valid(Accent)) Accent = "#6259E8";

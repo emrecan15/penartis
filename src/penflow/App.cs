@@ -26,6 +26,7 @@ internal sealed class App : Application
     int peak;
     readonly List<Surface> surfaces = [];
     readonly Tray tray;
+    readonly PenCursor cursors = new();
     int presetIndex;
     readonly Tools tools;
     readonly PointerInput input;
@@ -39,7 +40,7 @@ internal sealed class App : Application
         using var mutex = new Mutex(true, @"Local\penflow.Desktop", out bool first);
         if (!first)
         {
-            var existing = FindWindowW(0, "penflow");
+            var existing = FindWindowW(0, "PenFlow");
             if (existing != 0) PostMessageW(existing, 0x8051, 0, 0);
             return;
         }
@@ -56,7 +57,16 @@ internal sealed class App : Application
         tools = new(preferences);
         input = new(workspace, tools);
         input.Hover += Schedule;
+        cursors.Refresh(preferences);
         bar = new(tools, Command);
+        bar.PopupClosed += RefreshCursorAfterLayout;
+        bar.OutsideCursor = () =>
+        {
+            if (tools.Drawing && !modal)
+                foreach (var surface in surfaces)
+                    if (surface.UnderPointer()) return surface.Cursor;
+            return null;
+        };
         input.DismissPanel = () =>
         {
             if (bar.IsOpen) { bar.Dismiss(); return true; }
@@ -232,7 +242,7 @@ internal sealed class App : Application
         catch (Exception ex)
         {
             Local.Log(ex);
-            MessageBox.Show(bar, T("Could not capture or save the image."), "penflow · " + T("Capture failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(bar, T("Could not capture or save the image."), "PenFlow · " + T("Capture failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -257,7 +267,7 @@ internal sealed class App : Application
             preferences.Language, preferences.Scale, preferences.Compact, preferences.Restore);
         try
         {
-            var settings = new Settings(tools, bar.Keys, () => (
+            var settings = new Settings(tools, bar.Keys, cursors, () => (
                 doc.Strokes.Count, input.MeanMs, 1000d * prepTicks / Stopwatch.Frequency / Math.Max(1, batches)), section);
             settings.ShowDialog();
         }
@@ -270,6 +280,7 @@ internal sealed class App : Application
             if (rebuild) bar.Rebuild();
             else bar.RefreshHints();
             if (wasVisible) { bar.Show(); if (rebuild) bar.Home(); RaiseBar(); }
+            cursors.Refresh(preferences);
             Sync(); if (!Timing.Enabled) Local.Save(preferences);
         }
     }
@@ -322,14 +333,21 @@ internal sealed class App : Application
         Sync();
     }
 
+    // A layered surface may only become hit-testable after the next layout pass.
+    void RefreshCursorAfterLayout() => Dispatcher.InvokeAsync(() =>
+    {
+        if (!closing) foreach (var surface in surfaces) surface.RefreshCursor();
+    }, System.Windows.Threading.DispatcherPriority.Input);
+
     void Sync()
     {
+        bool drawing = tools.Drawing && !modal;
+        var cursor = tools.Current == Tool.Pen ? cursors.Resolve(preferences) : System.Windows.Input.Cursors.Cross;
         foreach (var s in surfaces)
-            s.Mode(tools.Drawing && !modal, tools.Hidden, workspace.Board);
-
-        PenCursor.Apply(
-            surfaces, preferences,
-            tools.Current == Tool.Pen && !modal);
+        {
+            s.Mode(drawing, tools.Hidden, workspace.Board);
+            s.SetDrawingCursor(drawing ? cursor : null, drawing ? cursors.Handle(cursor) : 0);
+        }
         if (modal) bar.Keys.Suspend();
         else
         {
@@ -350,6 +368,7 @@ internal sealed class App : Application
         SystemEvents.UserPreferenceChanged -= OnTheme;
         bar.Keys.Suspend();
         tray.Dispose();
+        cursors.Dispose();
         if (!Timing.Enabled) Local.Save(preferences);
         using var process = Process.GetCurrentProcess();
         Local.Log($"Strokes={doc.Strokes.Count}, private MiB={process.PrivateMemorySize64 / 1048576d:F1}, " +

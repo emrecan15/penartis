@@ -172,6 +172,7 @@ internal static class Icons
             "Keyboard shortcuts" => "M2 5H22V19H2Z M6 9H7 M11 9H12 M16 9H17 M6 12H7 M11 12H12 M16 12H17 M8 15H16",
             "Performance" => "M2 13H7L10 5 14 20 17 10 19 13H22",
             "About" => "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12 M12 11V16 M12 7V8",
+            "Coffee" => "M4 9H18V15A5 5 0 0 1 13 20H9A5 5 0 0 1 4 15Z M18 10H19A3 3 0 0 1 19 16H18 M7 3V6 M11 3V6 M15 3V6",
             "Collapse" => "M5 12H19",
             "Close" or "Exit" => "M6 6L18 18 M6 18L18 6",
             "More" => "M5 12H6 M11.5 12H12.5 M18 12H19",

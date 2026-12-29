@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -210,12 +211,29 @@ internal sealed partial class Settings : Window
     {
         void Open(string path)
         {
-            try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+            status.Text = "";
+            try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); }
             catch (Exception e) { Local.Log(e); status.Text = T("Could not open this location."); }
         }
         Group("PenFlow", Txt(T("Version") + " " + Version() + "   ·   Emre Can", 14, "Muted"),
             Btn("github.com/emrecan15/penflow", () => Open("https://github.com/emrecan15/penflow"), null, true),
             Btn(T("Open log folder"), () => Open(Local.Folder), null, true));
+        Group("Support Development",
+            Txt(T("Support is entirely optional. All PenFlow features remain free."), 13, "Muted"),
+            SupportButton(Open));
+    }
+    internal static Button SupportButton(Action<string> open)
+    {
+        const string url = "https://buymeacoffee.com/emrecan15";
+        var label = T("Buy me a coffee");
+        var button = Btn(Row(Icon("Coffee", 18), Space(8), Txt(label, bold: true)), () => open(url), label, true);
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.Padding = new(14, 8, 14, 8);
+        button.SetResourceReference(Control.BackgroundProperty, "Tint");
+        var help = T("Opens in your default browser") + " · " + url;
+        button.ToolTip = help;
+        AutomationProperties.SetHelpText(button, help);
+        return button;
     }
     void ShortcutsPage()
     {

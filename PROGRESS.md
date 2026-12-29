@@ -1,4 +1,10 @@
-﻿# PenFlow 1.0.1
+﻿# Phase 01 — Voluntary support
+
+- Added optional support in Settings → About, the README and GitHub funding metadata. No version or packaging changes.
+- Windows x64 Release build passed with no warnings or errors. All 88 tests passed. A synthetic button click verified the destination without launching a browser. An offscreen WPF check verified English and Turkish labels, layout and theme brushes in Light, Dark and System modes.
+- Manual keyboard and screen reader checks, actual browser launch and browser failure handling remain unverified.
+
+# PenFlow 1.0.1
 
 Native input consumed mouse movement before WPF could update the cursor. Windows could still route the stationary cursor to the previous app until the transparent layer became interactive. Surfaces now answer client cursor requests and ask Windows to reassess the hit target on mode changes. The captured popup and test pad share the same selection. Imported handles are released on replacement and shutdown. Successful saves retain the current and backup imports.
 

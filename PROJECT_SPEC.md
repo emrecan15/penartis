@@ -12,6 +12,7 @@ PenFlow is a native Windows 10/11 x64 desktop annotation app for daily handwriti
 - Pen cursors use the same selection on the test pad and every drawing surface. Handle native cursor requests locally. Mouse Mode leaves cursor ownership with the underlying app.
 - The notification icon can recover the toolbar. Shortcut recording probes Windows before changing stored bindings. Startup is opt-in for the current Windows user. Preferences use an atomic JSON replacement and one backup.
 - Target 144 Hz (6.94 ms per frame), under 1% idle CPU and about 150 MB or less idle private memory. Profile real presentation and resource use before considering a native renderer.
+- Settings → About offers voluntary support through Buy Me a Coffee. Only an explicit button activation opens the default browser. All features remain free.
 
 ## Roadmap
 

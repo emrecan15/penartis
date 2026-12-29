@@ -1,5 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
 using System.Text.Json;
 using penflow.Ink;
 using penflow.Services;
@@ -172,9 +174,37 @@ public sealed class CustomizationTests
         Assert.Equal(12, p.Recent.Distinct().Count());
     }
     [Fact]
+    public async Task SupportRequiresActivationAndUsesTheDeveloperPage()
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var opened = new List<string>();
+                var button = Settings.SupportButton(opened.Add);
+                Assert.Empty(opened);
+                Assert.True(button.Focusable && button.IsTabStop);
+                Assert.Equal("Buy me a coffee", AutomationProperties.GetName(button));
+                Assert.Contains("default browser", AutomationProperties.GetHelpText(button));
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal("https://buymeacoffee.com/emrecan15", Assert.Single(opened));
+                done.SetResult();
+            }
+            catch (Exception error) { done.SetException(error); }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(15));
+    }
+
+    [Fact]
     public void EnglishAndTurkishActionsAndThemeResourcesExist()
     {
-        foreach (var word in Shortcuts.Actions.Values.Concat(new[] { "General", "Appearance", "Keyboard shortcuts", "Drawing tools", "Performance", "About", "Dark", "Light", "System" }))
+        foreach (var word in Shortcuts.Actions.Values.Concat(new[] {
+            "General", "Appearance", "Keyboard shortcuts", "Drawing tools", "Performance", "About", "Dark", "Light", "System",
+            "Support Development", "Support is entirely optional. All PenFlow features remain free.",
+            "Buy me a coffee", "Opens in your default browser", "Could not open this location." }))
         {
             Assert.Equal(word, Design.Translate(word, "en"));
             Assert.NotEqual(word, Design.Translate(word, "tr"));

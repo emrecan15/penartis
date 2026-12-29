@@ -58,3 +58,9 @@ dotnet run --project src/penflow -c Release --no-build
 ```
 
 With Inno Setup 6 installed, run `.\scripts\release.ps1` to build both packages and checksums in `artifacts\release`.
+
+## Support development
+
+If PenFlow helps you, you can support its development. Contributions are entirely optional. All features remain free.
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?logo=buymeacoffee&logoColor=222222)](https://buymeacoffee.com/emrecan15)

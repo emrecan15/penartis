@@ -25,7 +25,7 @@ jobs:
         run: ./scripts/release.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: penflow-win-x64
+          name: penartis-win-x64
           path: artifacts/release/*
           if-no-files-found: error
           compression-level: 0

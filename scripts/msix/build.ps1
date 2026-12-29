@@ -10,10 +10,10 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $out = Join-Path $root 'artifacts/msix'
 $project = Join-Path $root 'src/penflow/penflow.csproj'
-$version = ([xml](Get-Content -Raw $project)).Project.PropertyGroup[0].Version
+$version = ([xml](Get-Content -Raw $project)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
 $store = $PSCmdlet.ParameterSetName -eq 'Store'
 $flavor = if ($store) { 'store' } else { 'dev' }
-$package = "$out/penflow-$version-$flavor-x64.msix"
+$package = "$out/penartis-$version-$flavor-x64.msix"
 $manifest = [xml](Get-Content -Raw "$PSScriptRoot/AppxManifest.xml")
 $identity = $manifest.Package.Identity
 $identity.Version = "$version.0"
@@ -22,9 +22,6 @@ if ($store) {
     $identity.Name = $IdentityName
     $identity.Publisher = $Publisher
     $manifest.Package.Properties.PublisherDisplayName = $PublisherDisplayName
-    $manifest.Package.Properties.DisplayName = 'PenFlow'
-    $manifest.Package.Applications.Application.VisualElements.DisplayName = 'PenFlow'
-    $manifest.Package.Applications.Application.Extensions.Extension.StartupTask.DisplayName = 'PenFlow'
 }
 
 # A fresh publish directory prevents stale runtime files or support flags crossing builds.
@@ -36,17 +33,8 @@ try {
     $manifest.Save("$stage/AppxManifest.xml")
     if ($EnableSupport) { New-Item -ItemType File "$stage/support.enabled" | Out-Null }
 
-    Add-Type -AssemblyName System.Drawing
     New-Item -ItemType Directory "$stage/Assets" | Out-Null
-    $icon = [Drawing.Icon]::new("$root/src/penflow/Resources/penflow.ico", 256, 256)
-    $source = $icon.ToBitmap()
-    try {
-        foreach ($size in 44,50,150) {
-            $image = [Drawing.Bitmap]::new($source, $size, $size)
-            try { $image.Save("$stage/Assets/logo$size.png", [Drawing.Imaging.ImageFormat]::Png) }
-            finally { $image.Dispose() }
-        }
-    } finally { $source.Dispose(); $icon.Dispose() }
+    foreach ($size in 44,50,150) { Copy-Item -LiteralPath "$PSScriptRoot/logo$size.png" -Destination "$stage/Assets" }
 
     $assets = Get-Content -Raw "$out/build/obj/penflow/project.assets.json" | ConvertFrom-Json
     $sdk = $assets.project.frameworks.PSObject.Properties.Value.downloadDependencies |
@@ -73,6 +61,8 @@ try {
         $app = $packed.Package.Applications.Application
         $task = $app.Extensions.Extension.StartupTask
         if ($id.Name -cne $identity.Name -or $id.Publisher -cne $identity.Publisher -or
+            $packed.Package.Properties.DisplayName -cne 'Penartis – Screen Pen' -or
+            $app.VisualElements.DisplayName -cne 'Penartis – Screen Pen' -or
             $id.Version -ne "$version.0" -or $id.ProcessorArchitecture -ne 'x64' -or
             $app.Executable -ne 'penflow.exe' -or $app.TrustLevel -ne 'mediumIL' -or
             $packed.Package.Capabilities.Capability.Name -cne 'runFullTrust' -or

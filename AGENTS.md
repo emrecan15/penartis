@@ -1,6 +1,6 @@
-﻿# PenFlow engineering rules
+﻿# Penartis engineering rules
 
-- Use PenFlow and Emre Can in visible product and publisher metadata. Preserve lowercase penflow for technical identifiers, paths, filenames and repository URLs.
+- Use Penartis and Emre Can in visible product and publisher metadata. Use Penartis – Screen Pen for the Store display name. Preserve existing penflow identifiers, executable, storage paths and repository URLs. Use penartis for distribution filenames.
 
 - Keep one .NET 10 x64 WPF application and one xUnit project. Use native Windows APIs where needed and keep UI state separate from input, ink data, rendering and window management.
 - Use one pen pipeline at a time. Preserve chronological samples, avoid idle loops and measure performance before adding rendering complexity.

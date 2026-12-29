@@ -8,14 +8,10 @@ namespace penflow.Views;
 
 internal sealed partial class Settings
 {
-    void ColorsPage()
+    static (StackPanel Panel, Action<string> SetColor) ColorField(string initial, Action<string> changed, bool accent = false)
     {
-        var preview = Dot(tools.Hex, 36);
-        var hex = new TextBox { Text = tools.Hex, Width = 108, MaxLength = 7, VerticalContentAlignment = VerticalAlignment.Center };
-        var rgb = Swatches.Parse(tools.Hex);
-        var color = System.Drawing.Color.FromArgb(rgb.R, rgb.G, rgb.B);
-        double h = color.GetHue(), v = Math.Max(rgb.R, Math.Max(rgb.G, rgb.B)) / 255d;
-        double s = v == 0 ? 0 : 1 - Math.Min(rgb.R, Math.Min(rgb.G, rgb.B)) / (255 * v);
+        double h = 0, s = 0, v = 0;
+        bool syncing = false;
         var field = new Grid { Height = 148, Cursor = System.Windows.Input.Cursors.Cross, ClipToBounds = true };
         var shade = new Border { Background = new LinearGradientBrush(Colors.Transparent, Colors.Black, 90) };
         var handle = new Border
@@ -35,24 +31,129 @@ internal sealed partial class Settings
             Canvas.SetLeft(handle, Math.Clamp(s * field.ActualWidth - 7, 0, Math.Max(0, field.ActualWidth - 14)));
             Canvas.SetTop(handle, Math.Clamp((1 - v) * field.ActualHeight - 7, 0, Math.Max(0, field.ActualHeight - 14)));
         }
-        void Change()
+        void Recolor() => field.Background = new LinearGradientBrush(Colors.White, Swatches.Parse(Swatches.Hsv(h, 1, 1)), 0);
+        field.SizeChanged += (_, _) => Move();
+        var panel = Col(field, Space(h: 6));
+        Slider Channel(string label, double max)
         {
-            hex.Text = Swatches.Hsv(h, s, v);
-            preview.Background = BrushOf(hex.Text);
+            var value = Txt("", 12, "Focus", true);
+            var slider = new Slider { Minimum = 0, Maximum = max, IsSnapToTickEnabled = true, SmallChange = 1 };
+            System.Windows.Automation.AutomationProperties.SetName(slider, T(label));
+            void Readout() => value.Text = $"{slider.Value:0}" + (max == 100 ? "%" : "°");
+            slider.ValueChanged += (_, _) => Readout();
+            Readout();
+            panel.Children.Add(Pair(Txt(T(label)), value));
+            panel.Children.Add(slider);
+            return slider;
+        }
+        var hue = Channel("Hue", 359);
+        var saturation = accent ? Channel("Saturation", 100) : null;
+        var brightness = accent ? Channel("Brightness", 100) : null;
+        void Adjust(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (syncing) return;
+            if (sender == hue) h = e.NewValue;
+            else if (sender == saturation) s = e.NewValue / 100;
+            else v = e.NewValue / 100;
+            Refresh();
+            changed(Swatches.Hsv(h, s, v));
+        }
+        hue.ValueChanged += Adjust;
+        if (saturation != null) saturation.ValueChanged += Adjust;
+        if (brightness != null) brightness.ValueChanged += Adjust;
+        void Refresh()
+        {
+            syncing = true;
+            hue.Value = h;
+            if (saturation != null) saturation.Value = s * 100;
+            if (brightness != null) brightness.Value = v * 100;
+            syncing = false;
+            Recolor();
             Move();
         }
-        void Recolor() => field.Background = new LinearGradientBrush(Colors.White, Swatches.Parse(Swatches.Hsv(h, 1, 1)), 0);
-        Recolor(); field.SizeChanged += (_, _) => Move();
+        void SetColor(string value)
+        {
+            var rgb = Swatches.Parse(value);
+            var color = System.Drawing.Color.FromArgb(rgb.R, rgb.G, rgb.B);
+            v = Math.Max(rgb.R, Math.Max(rgb.G, rgb.B)) / 255d;
+            s = v == 0 ? 0 : 1 - Math.Min(rgb.R, Math.Min(rgb.G, rgb.B)) / (255 * v);
+            if (s > 0) h = color.GetHue();
+            Refresh();
+        }
+        SetColor(initial);
         void Select(Point pos)
         {
             s = Math.Clamp(pos.X / field.ActualWidth, 0, 1);
             v = 1 - Math.Clamp(pos.Y / field.ActualHeight, 0, 1);
-            Change();
+            Refresh();
+            changed(Swatches.Hsv(h, s, v));
         }
         field.MouseLeftButtonDown += (_, e) => { field.CaptureMouse(); Select(e.GetPosition(field)); };
         field.MouseMove += (_, e) => { if (field.IsMouseCaptured) Select(e.GetPosition(field)); };
         field.MouseLeftButtonUp += (_, _) => field.ReleaseMouseCapture();
-        var hue = Range("Hue", 0, 359, h, n => { h = n; Recolor(); Change(); }, "°");
+        return (panel, SetColor);
+    }
+
+    void AccentEditor(StackPanel host)
+    {
+        string draft = p.Accent;
+        var preview = Dot(draft, 32);
+        var hex = new TextBox { Width = 96 };
+        var rgb = new TextBox { Width = 132 };
+        System.Windows.Automation.AutomationProperties.SetName(hex, "HEX");
+        System.Windows.Automation.AutomationProperties.SetName(rgb, "RGB");
+        var apply = Btn(T("Apply"), () => ApplyAccent(draft), null, true);
+        var error = Txt("", 12, "Focus");
+        bool syncing = false;
+        void Preview(string value, TextBox? source = null)
+        {
+            syncing = true;
+            draft = value;
+            var c = Swatches.Parse(value);
+            preview.Background = BrushOf(value);
+            if (source != hex) hex.Text = value;
+            if (source != rgb) rgb.Text = $"{c.R}, {c.G}, {c.B}";
+            error.Text = "";
+            apply.IsEnabled = true;
+            syncing = false;
+        }
+        var field = ColorField(draft, value => Preview(value), true);
+        void Edit(TextBox source)
+        {
+            if (syncing) return;
+            var value = source == rgb ? Swatches.FromRgb(rgb.Text) : hex.Text.Trim().ToUpperInvariant();
+            if (value?.Length == 6) value = "#" + value;
+            if (value == null || !Swatches.Valid(value))
+            {
+                apply.IsEnabled = false;
+                error.Text = T(source == rgb ? "Enter three numbers from 0 to 255, separated by commas." : "Enter six hexadecimal digits.");
+                return;
+            }
+            Preview(value, source);
+            field.SetColor(value);
+        }
+        hex.TextChanged += (_, _) => Edit(hex);
+        rgb.TextChanged += (_, _) => Edit(rgb);
+        Preview(draft);
+        var reset = Btn(T("Reset to default"), () =>
+        {
+            Preview(Preferences.DefaultAccent);
+            field.SetColor(draft);
+        });
+        host.Children.Add(Row(preview, Space(12), Txt("HEX"), Space(6), hex, Space(14), Txt("RGB"), Space(6), rgb));
+        host.Children.Add(error);
+        host.Children.Add(Space(h: 8));
+        host.Children.Add(field.Panel);
+        host.Children.Add(Pair(reset, Row(Btn(T("Cancel"), host.Children.Clear), Space(6), apply)));
+        hex.Focus();
+        hex.SelectAll();
+    }
+
+    void ColorsPage()
+    {
+        var preview = Dot(tools.Hex, 36);
+        var hex = new TextBox { Text = tools.Hex, Width = 108, MaxLength = 7, VerticalContentAlignment = VerticalAlignment.Center };
+        var field = ColorField(tools.Hex, value => hex.Text = value);
         bool Apply()
         {
             string value = "#" + hex.Text.Trim().TrimStart('#').ToUpperInvariant();
@@ -68,7 +169,7 @@ internal sealed partial class Settings
         hex.TextChanged += (_, _) => { if (Swatches.Valid(hex.Text)) preview.Background = BrushOf(hex.Text); };
         var controls = Row(preview, Space(10), hex, Space(10), Btn(T("Use color"), () => { if (Apply()) Navigate(7); }, null, true), Space(6),
             Btn(T("Save color"), () => { if (Apply()) { Swatches.Remember(p.Custom, tools.Hex); Navigate(7); } }, null, true));
-        Group(T(tools.Last.ToString()) + "  ·  HEX", controls, field, hue, Range("Opacity", 5, 100, tools.Opacity * 100, n => tools.Opacity = n / 100, "%"));
+        Group(T(tools.Last.ToString()) + "  ·  HEX", controls, field.Panel, Range("Opacity", 5, 100, tools.Opacity * 100, n => tools.Opacity = n / 100, "%"));
         WrapPanel Palette(IEnumerable<string> colors, bool removable = false)
         {
             var list = new WrapPanel();

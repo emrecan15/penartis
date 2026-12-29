@@ -236,7 +236,7 @@ internal sealed class App : Application
             }
             else
             {
-                var save = new SaveFileDialog { Filter = T("PNG image") + "|*.png", DefaultExt = ".png", FileName = $"penflow-{DateTime.Now:yyyyMMdd-HHmmss}.png" };
+                var save = new SaveFileDialog { Filter = T("PNG image") + "|*.png", DefaultExt = ".png", FileName = $"penartis-{DateTime.Now:yyyyMMdd-HHmmss}.png" };
                 if (save.ShowDialog(bar) == true)
                 {
                     var path = save.FileName;
@@ -247,7 +247,7 @@ internal sealed class App : Application
         catch (Exception ex)
         {
             Local.Log(ex);
-            MessageBox.Show(bar, T("Could not capture or save the image."), "PenFlow · " + T("Capture failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(bar, T("Could not capture or save the image."), "Penartis · " + T("Capture failed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {

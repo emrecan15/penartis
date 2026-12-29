@@ -1,4 +1,11 @@
-﻿# Phase 03 — MSIX prototype
+﻿# Phase 03.5 — Penartis branding and accents
+
+- Applied the supplied icon and package logos. Kept the installer ID, executable, repository, startup registrations, mutex names and profile locations stable. The Store display name is Penartis – Screen Pen.
+- Soft Amber is the new default. Existing accents are retained. The inline picker shares the drawing palette and keeps UI edits separate from ink.
+- Windows x64 Release built cleanly and all 88 non-stress tests passed. Offscreen WPF checks covered RGB validation, HEX synchronization and Apply across Light, Dark and System. Setup metadata, release checksums, MSIX contents and original logo bytes were verified.
+- No installer upgrade, live shell icon checks, packaged launch, hardware testing or WACK in this phase. The Phase 03 signing and certification limitations still apply.
+
+# Phase 03 — MSIX prototype
 
 - [Build and installation](docs/MICROSOFT_STORE_READINESS.md) for the independent self-contained development MSIX. Windows x64 Release built with zero warnings/errors. All 87 non-stress tests passed, including synthetic storage and sign-in checks. MakeAppx and archive checks passed.
 - Windows denied loose development registration (0x80073CFF). No packaged launch or runtime behavior was verified. Test a signed install on a configured device. Defer the manual matrix and WACK to Phase 05.

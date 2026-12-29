@@ -37,7 +37,7 @@ internal sealed partial class Settings : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Width = Math.Min(884, SystemParameters.WorkArea.Width - 16);
         Height = Math.Min(798, SystemParameters.WorkArea.Height - 20);
-        Title = "PenFlow · " + T("Settings");
+        Title = "Penartis · " + T("Settings");
         section = start;
         Loaded += (_, _) => { Activate(); Appear(this); };
         Closed += (_, _) => release?.Invoke();
@@ -54,8 +54,12 @@ internal sealed partial class Settings : Window
         var main = new DockPanel();
         var side = new DockPanel { Width = 216, Background = B("Side"), Margin = new(0) };
         DockPanel.SetDock(side, Dock.Left);
-        var logo = Card(Icon("Pen", 22, "Ink"), 7, 11, "Tint");
-        var brand = Row(logo, Space(11), Txt("PenFlow", 21, "Ink", true));
+        var logo = new Image
+        {
+            Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/penflow;component/Resources/penflow.ico")),
+            Width = 38, Height = 38, Stretch = Stretch.Uniform
+        };
+        var brand = Row(logo, Space(11), Txt("Penartis", 21, "Ink", true));
         brand.Margin = new(20, 22, 0, 26);
         var links = Col(brand);
         for (int i = 0; i < sections.Length; i++)
@@ -67,7 +71,7 @@ internal sealed partial class Settings : Window
             btn.Margin = new(12, 2, 12, 2); btn.Height = 42; btn.Padding = new(12, 0, 4, 0);
             links.Children.Add(btn); nav[id] = btn;
         }
-        var version = Txt("PenFlow   /   " + Version(), 12, "Muted");
+        var version = Txt("Penartis   /   " + Version(), 12, "Muted");
         version.Margin = new(24, 10, 0, 23); DockPanel.SetDock(version, Dock.Bottom);
         side.Children.Add(version);
         side.Children.Add(new ScrollViewer { Content = links, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -188,22 +192,42 @@ internal sealed partial class Settings : Window
             Toggle("Restore toolbar position", p.Restore, v => p.Restore = v));
         Group("Language", Pair(Txt(T("Interface language")), Pick(["English", "Türkçe"], p.Language == "tr" ? 1 : 0, i =>
         {
-            p.Language = i == 1 ? "tr" : "en"; Title = "PenFlow · " + T("Settings"); Build();
+            p.Language = i == 1 ? "tr" : "en"; Title = "Penartis · " + T("Settings"); Build();
         })));
         Group("Quick access", Txt(T("Click the tray icon to restore the toolbar. Select a drawing tool twice to open its controls."), 13, "Muted"),
             Pair(Txt(T("Show or hide toolbar")), Txt(keys.Get('B').ToString(), 13, "Focus", true)),
             Pair(Txt(T("Mouse mode")), Txt(keys.Get('M').ToString(), 13, "Focus", true)));
     }
+    void ApplyAccent(string value)
+    {
+        p.Accent = value;
+        Theme(p);
+        Build();
+    }
     void Appearance()
     {
         var themes = new[] { "Dark", "Light", "System" };
         var accents = Row();
-        foreach (var color in new[] { "#6259E8", "#3456C7", "#087D78", "#A63572", "#B84B26" })
+        var editor = Col();
+        (string Hex, string? Name)[] presets = [
+            ("#6259E8", null), ("#3456C7", null), ("#087D78", null), ("#A63572", null), ("#B84B26", null),
+            (Preferences.DefaultAccent, "Soft Amber"), ("#EAA74E", "Amber"), ("#F7CD96", "Pale Amber")];
+        bool custom = true;
+        foreach (var (color, name) in presets)
         {
-            var b = Btn(Dot(color), () => { p.Accent = color; Theme(p); Build(); }, color);
-            if (p.Accent == color) b.BorderBrush = B("Focus"); accents.Children.Add(b);
+            var b = Btn(Dot(color), () => ApplyAccent(color), name == null ? color : $"{T(name)} · {color}");
+            b.Padding = new(6);
+            if (p.Accent.Equals(color, StringComparison.OrdinalIgnoreCase)) { b.BorderBrush = B("Focus"); custom = false; }
+            accents.Children.Add(b);
         }
-        Group("Theme", Pair(Txt(T("Color mode")), Pick(themes, Array.IndexOf(themes, p.Theme), i => { p.Theme = themes[i]; Theme(p); Build(); })), Pair(Txt(T("Accent color")), accents));
+        var pick = Btn(custom ? Row(Dot(p.Accent), Space(4), Icon("Pen", 14)) : Icon("Add", 18), () =>
+        {
+            if (editor.Children.Count == 0) AccentEditor(editor);
+            else editor.Children.Clear();
+        }, T("Custom color"), true);
+        if (custom) pick.BorderBrush = B("Focus");
+        accents.Children.Add(pick);
+        Group("Theme", Pair(Txt(T("Color mode")), Pick(themes, Array.IndexOf(themes, p.Theme), i => { p.Theme = themes[i]; Theme(p); Build(); })), Pair(Txt(T("Accent color")), accents), editor);
         Group("Toolbar",
             Pair(Txt(T("Orientation")), Pick(["Vertical", "Horizontal"], p.Horizontal ? 1 : 0, i => p.Horizontal = i == 1)),
             Range("Toolbar size", 75, 145, p.Scale * 100, v => p.Scale = v / 100, "%", 5),
@@ -249,12 +273,12 @@ internal sealed partial class Settings : Window
             try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); }
             catch (Exception e) { Local.Log(e); status.Text = T("Could not open this location."); }
         }
-        Group("PenFlow", Txt(T("Version") + " " + Version() + "   ·   Emre Can", 14, "Muted"),
+        Group("Penartis", Txt(T("Version") + " " + Version() + "   ·   Emre Can", 14, "Muted"),
             Btn("github.com/emrecan15/penflow", () => Open("https://github.com/emrecan15/penflow"), null, true),
             Btn(T("Open log folder"), () => Open(Local.Folder), null, true));
         if (!Distribution.ShowSupport) return;
         Group("Support Development",
-            Txt(T("Support is entirely optional. All PenFlow features remain free."), 13, "Muted"),
+            Txt(T("Support is entirely optional. All Penartis features remain free."), 13, "Muted"),
             SupportButton(Open));
     }
     internal static Button SupportButton(Action<string> open)

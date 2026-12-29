@@ -1,8 +1,11 @@
-﻿# PenFlow product and architecture
+﻿# Penartis product and architecture
 
-PenFlow is a native Windows 10/11 x64 desktop annotation app for daily handwriting, teaching and presentations. Preserve handwriting detail, avoid focus changes, keep controls accessible and let users return to their desktop immediately.
+Penartis is a native Windows 10/11 x64 desktop annotation app for daily handwriting, teaching and presentations. Preserve handwriting detail, avoid focus changes, keep controls accessible and let users return to their desktop immediately.
 
 ## Architecture
+
+- Penartis uses the reserved Store display name **Penartis – Screen Pen**. Keep the existing executable, package family, installer ID, startup and storage identifiers stable across upgrades.
+- Appearance supports Light, Dark and System themes. New profiles use Soft Amber. Presets and custom HEX, RGB and HSV edits affect only the interface.
 
 - App owns the session mutex, display lifecycle, shortcut registrations and shutdown. Toolbar binds to Tools. Preferences and diagnostics stay in Local AppData.
 - Each monitor has a nonactivating Per-Monitor V2 layered window. Mouse Mode applies WS_EX_TRANSPARENT and keeps ink visible. A separate tool window stays interactive.

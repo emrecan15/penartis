@@ -8,7 +8,7 @@
   <!-- Development only. The packaging script replaces these values as a set for Store builds. -->
   <Identity Name="penflow.Development" Publisher="CN=PenFlow Development" Version="1.0.1.0" ProcessorArchitecture="x64"/>
   <Properties>
-    <DisplayName>PenFlow (Development)</DisplayName>
+    <DisplayName>Penartis – Screen Pen</DisplayName>
     <PublisherDisplayName>Emre Can</PublisherDisplayName>
     <Logo>Assets\logo50.png</Logo>
   </Properties>
@@ -21,11 +21,11 @@
   </Resources>
   <Applications>
     <Application Id="PenFlow" Executable="penflow.exe" uap10:RuntimeBehavior="packagedClassicApp" uap10:TrustLevel="mediumIL">
-      <uap:VisualElements DisplayName="PenFlow (Development)" Description="PenFlow desktop annotation"
+      <uap:VisualElements DisplayName="Penartis – Screen Pen" Description="Penartis desktop annotation"
                           Square44x44Logo="Assets\logo44.png" Square150x150Logo="Assets\logo150.png" BackgroundColor="transparent"/>
       <Extensions>
         <uap5:Extension Category="windows.startupTask" Executable="penflow.exe" EntryPoint="Windows.FullTrustApplication">
-          <uap5:StartupTask TaskId="penflowStartup" Enabled="false" DisplayName="PenFlow (Development)"/>
+          <uap5:StartupTask TaskId="penflowStartup" Enabled="false" DisplayName="Penartis – Screen Pen"/>
         </uap5:Extension>
       </Extensions>
     </Application>

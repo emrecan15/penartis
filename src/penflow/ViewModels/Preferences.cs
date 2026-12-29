@@ -12,7 +12,8 @@ public sealed partial class Preferences
     public string PenCursorMode { get; set; } = "Cross";
     public string? PenCursorFile { get; set; }
     public string Theme { get; set; } = "System";
-    public string Accent { get; set; } = "#6259E8";
+    public const string DefaultAccent = "#F2B66D";
+    public string Accent { get; set; } = DefaultAccent;
     public string Language { get; set; } = "en";
     public bool Horizontal { get; set; }
     public bool Compact { get; set; }
@@ -62,7 +63,7 @@ public sealed partial class Preferences
             PenCursorMode == "Custom" && PenCursorFile == null) PenCursorMode = "Cross";
         if (Theme is not ("System" or "Dark" or "Light")) Theme = "System";
         if (Language != "tr") Language = "en";
-        if (!Swatches.Valid(Accent)) Accent = "#6259E8";
+        if (!Swatches.Valid(Accent)) Accent = DefaultAccent;
         if (DefaultTool <= Tool.Mouse || DefaultTool >= Tool.Region) DefaultTool = Tool.Pen;
         if (Eraser != Tool.PointEraser) Eraser = Tool.Eraser;
         Scale = Math.Clamp(Scale, .75, 1.45);
@@ -94,6 +95,15 @@ public sealed partial class Preferences
 
 public static class Swatches
 {
+    public static string? FromRgb(string text)
+    {
+        var parts = text.Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Length != 3) return null;
+        Span<byte> channels = stackalloc byte[3];
+        for (int i = 0; i < 3; i++)
+            if (!byte.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out channels[i])) return null;
+        return "#" + Convert.ToHexString(channels);
+    }
     public static bool Valid(string? hex) => hex is { Length: 7 } && hex[0] == '#' && hex.AsSpan(1).IndexOfAnyExcept("0123456789abcdefABCDEF") < 0;
     public static Color Parse(string hex)
     {

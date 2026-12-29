@@ -25,7 +25,7 @@ jobs:
         run: ./scripts/msix/build.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: penflow-msix-dev-x64
+          name: penartis-msix-dev-x64
           path: artifacts/msix/*.msix
           if-no-files-found: error
           compression-level: 0

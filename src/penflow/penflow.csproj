@@ -2,9 +2,9 @@
   <PropertyGroup>
     <Version>1.0.1</Version>
     <Company>Emre Can</Company>
-    <AssemblyTitle>PenFlow</AssemblyTitle>
+    <AssemblyTitle>Penartis</AssemblyTitle>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <Product>PenFlow</Product>
+    <Product>Penartis</Product>
     <ApplicationIcon>Resources/penflow.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>

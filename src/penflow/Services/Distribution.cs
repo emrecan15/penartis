@@ -24,7 +24,7 @@ internal static class Distribution
     }
 
     public static readonly string? Family = PackageFamily();
-    public static string ToolbarTitle => Family == null ? "PenFlow" : "PenFlow · MSIX";
+    public static string ToolbarTitle => Family == null ? "Penartis" : "Penartis · MSIX";
     public static bool ShowSupport => Family == null || File.Exists(Path.Combine(AppContext.BaseDirectory, "support.enabled"));
 
     internal static string DataFolder(string local, string? family) => family == null

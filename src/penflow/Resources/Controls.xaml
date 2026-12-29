@@ -35,7 +35,12 @@
             <ContentPresenter VerticalAlignment="Center"/>
           </DockPanel>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsChecked" Value="True"><Setter TargetName="dot" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="rail" Property="Background" Value="{DynamicResource Accent}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="dot" Property="HorizontalAlignment" Value="Right"/>
+              <Setter TargetName="dot" Property="Fill" Value="{DynamicResource OnAccent}"/>
+              <Setter TargetName="rail" Property="Background" Value="{DynamicResource Accent}"/>
+              <Setter TargetName="rail" Property="BorderBrush" Value="{DynamicResource AccentStroke}"/>
+            </Trigger>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="rail" Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="rail" Property="BorderBrush" Value="{DynamicResource Focus}"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
@@ -55,10 +60,10 @@
           <Grid Background="Transparent">
             <Border Height="5" CornerRadius="2.5" Background="{DynamicResource Line}"/>
             <Track x:Name="PART_Track">
-              <Track.DecreaseRepeatButton><RepeatButton Focusable="False" Background="{DynamicResource Accent}" Template="{StaticResource bar}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
+              <Track.DecreaseRepeatButton><RepeatButton Focusable="False" Background="{DynamicResource AccentStroke}" Template="{StaticResource bar}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
               <Track.Thumb>
                 <Thumb Width="16">
-                  <Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Height="16" Fill="White" StrokeThickness="3" Stroke="{DynamicResource Accent}"/></ControlTemplate></Thumb.Template>
+                  <Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Height="16" Fill="{DynamicResource Panel}" StrokeThickness="3" Stroke="{DynamicResource AccentStroke}"/></ControlTemplate></Thumb.Template>
                 </Thumb>
               </Track.Thumb>
               <Track.IncreaseRepeatButton><RepeatButton Focusable="False" Background="Transparent" Template="{StaticResource bar}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>

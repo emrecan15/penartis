@@ -1,6 +1,6 @@
-﻿# PenFlow
+﻿# Penartis
 
-PenFlow is a Windows desktop annotation app by **Emre Can**. Draw over a presentation, mark up a document or switch to a blank board without leaving the app you're using.
+Penartis is a Windows desktop annotation app by **Emre Can**. Draw over a presentation, mark up a document or switch to a blank board without leaving the app you're using.
 
 ## Screenshots
 
@@ -20,10 +20,10 @@ PenFlow is a Windows desktop annotation app by **Emre Can**. Draw over a present
 
 ## Download and installation
 
-Choose a Windows x64 package from [GitHub Releases](https://github.com/emrecan15/penflow/releases).
+Choose a Windows x64 package from [GitHub Releases](https://github.com/emrecan15/penflow/releases). Earlier releases use the PenFlow name. Penartis keeps the executable name `penflow.exe` for existing shortcuts and startup entries.
 
-- **Installer** — Run `penflow-setup-x64.exe` and open **PenFlow** from Start. To upgrade, exit PenFlow from the tray and run the new installer.
-- **Portable** — Extract all of `penflow-portable-x64.zip` and open `penflow.exe` in the extracted folder.
+- **Installer** — Run `penartis-setup-x64.exe` and open **Penartis** from Start. To upgrade, exit Penartis from the tray and run the new installer.
+- **Portable** — Extract all of `penartis-portable-x64.zip` and open `penflow.exe` in the extracted folder.
 
 Both editions include the .NET runtime and share your Windows user preferences. Export any drawings you want to keep before exiting. The packages are unsigned, so Windows SmartScreen may show a warning. Compare the download's SHA-256 hash with `SHA256SUMS.txt` from the same release.
 
@@ -38,6 +38,10 @@ Both editions include the .NET runtime and share your Windows user preferences. 
 | Undo or redo while drawing | Ctrl + Z or Ctrl + Y |
 
 Customize shortcuts in **Settings → Keyboard shortcuts**. To change the pen cursor, open **Settings → Pen & tablet** and choose Default, Crosshair or a custom `.cur` or `.ani` file.
+
+## Accent colors
+
+In [Settings → Appearance](docs/screenshots/appearance.png), select a preset or choose **+** to preview a custom color with the palette, sliders, HEX or RGB. Choose **Apply** to save it or **Cancel** to discard it. To edit an existing custom color, select its pencil icon. **Reset to default** previews Soft Amber (`#F2B66D`). Your pen colors and saved accents carry over when you upgrade.
 
 ## System requirements
 
@@ -61,6 +65,6 @@ With Inno Setup 6 installed, run `.\scripts\release.ps1` to build both packages 
 
 ## Support development
 
-If PenFlow helps you, you can support its development. Contributions are entirely optional. All features remain free.
+If Penartis helps you, you can support its development. Contributions are entirely optional. All features remain free.
 
 [![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?logo=buymeacoffee&logoColor=222222)](https://buymeacoffee.com/emrecan15)

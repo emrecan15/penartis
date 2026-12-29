@@ -20,7 +20,7 @@ internal sealed class Surface : Window
     public Surface(Bounds bounds, PointerInput input, Action reposition)
     {
         rect = bounds;
-        Title = "PenFlow Surface";
+        Title = "Penartis Surface";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         ShowInTaskbar = ShowActivated = Focusable = false;

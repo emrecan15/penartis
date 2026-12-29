@@ -57,6 +57,27 @@ public sealed class CustomizationTests
     }
 
     [Fact]
+    public void AccentDefaultsAndSavedColorsAreIndependentOfInk()
+    {
+        WithSettings(path =>
+        {
+            Assert.Equal("#F2B66D", Local.Load(path).Accent);
+            File.WriteAllText(path, """{"Accent":"#6259E8"}""");
+            var prefs = Local.Load(path);
+            Assert.Equal("#6259E8", prefs.Accent);
+            var tools = new Tools(prefs);
+            var ink = tools.Hex;
+            prefs.Accent = Swatches.FromRgb("12, 96, 255")!;
+            Assert.Equal(ink, tools.Hex);
+            Local.Save(prefs, path);
+            Assert.Equal("#0C60FF", Local.Load(path).Accent);
+            Assert.Null(Swatches.FromRgb("12, 34, 256"));
+            Assert.Null(Swatches.FromRgb("-1, 0, 0"));
+            Assert.Null(Swatches.FromRgb("12, 34"));
+        });
+    }
+
+    [Fact]
     public void SettingsAndShortcutRoundTrip()
     {
         WithSettings(path =>
@@ -98,7 +119,7 @@ public sealed class CustomizationTests
         p.Normalize();
         Assert.Equal(1.45, p.Scale); Assert.Equal("en", p.Language); Assert.Equal(Tool.Pen, p.DefaultTool);
         Assert.Equal("#000000", Assert.Single(p.Custom)); Assert.Equal(.1, p.Curve);
-        Assert.Equal("#6259E8", p.Accent); Assert.Empty(p.Keys);
+        Assert.Equal(Preferences.DefaultAccent, p.Accent); Assert.Empty(p.Keys);
         Assert.Equal(5, new Tools(p).Width);
     }
 
@@ -223,7 +244,7 @@ public sealed class CustomizationTests
     {
         foreach (var word in Shortcuts.Actions.Values.Concat(new[] {
             "General", "Appearance", "Keyboard shortcuts", "Drawing tools", "Performance", "About", "Dark", "Light", "System",
-            "Support Development", "Support is entirely optional. All PenFlow features remain free.",
+            "Support Development", "Support is entirely optional. All Penartis features remain free.",
             "Buy me a coffee", "Opens in your default browser", "Could not open this location." }))
         {
             Assert.Equal(word, Design.Translate(word, "en"));

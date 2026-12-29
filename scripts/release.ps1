@@ -14,23 +14,23 @@ if ($LASTEXITCODE) { throw 'Publish failed.' }
 foreach ($file in 'penflow.exe','penflow.dll','hostfxr.dll','coreclr.dll','PresentationCore.dll','PresentationFramework.dll','wpfgfx_cor3.dll') {
     if (!(Test-Path -LiteralPath (Join-Path $stage $file))) { throw "Missing $file" }
 }
-$version = ([xml](Get-Content -Raw "$root\src\penflow\penflow.csproj")).Project.PropertyGroup.Version
+$version = ([xml](Get-Content -Raw "$root\src\penflow\penflow.csproj")).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version.' }
 function Test-Metadata([string]$path) {
     $info = (Get-Item -LiteralPath $path).VersionInfo
-    if ($info.ProductVersion.Trim() -ne $version -or $info.ProductName.Trim() -cne 'PenFlow' -or $info.CompanyName.Trim() -cne 'Emre Can') {
+    if ($info.ProductVersion.Trim() -ne $version -or $info.ProductName.Trim() -cne 'Penartis' -or $info.CompanyName.Trim() -cne 'Emre Can') {
         throw "Unexpected product metadata in $path ($($info.ProductVersion), $($info.ProductName), $($info.CompanyName))"
     }
 }
 Test-Metadata "$stage\penflow.exe"
 & $compiler /Qp "/DAppVersion=$version" "/DPublishDir=$stage" "/O$release" "$PSScriptRoot\penflow.iss"
 if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
-Test-Metadata "$release\penflow-setup-x64.exe"
-$zip = Join-Path $release 'penflow-portable-x64.zip'
+Test-Metadata "$release\penartis-setup-x64.exe"
+$zip = Join-Path $release 'penartis-portable-x64.zip'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, "$stage.zip")
 Move-Item -LiteralPath "$stage.zip" -Destination $zip -Force
-$files = @("$release\penflow-setup-x64.exe", $zip)
+$files = @("$release\penartis-setup-x64.exe", $zip)
 $hashes = foreach ($file in $files) {
     $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $(Split-Path -Leaf $file)"

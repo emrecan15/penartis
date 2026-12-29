@@ -35,10 +35,33 @@ internal static class Design
             ("Hover","#353846","#EBEDF6"),("Rail","#60657A","#9197AC"),("Accent",p.Accent,p.Accent)})
             r[key] = BrushOf(Dark ? dark : light);
         var color = Swatches.Parse(p.Accent);
-        byte Mix(byte v, double t) => (byte)(Dark ? v * (1 - t) + 255 * t : v * (1 - t));
-        var focus = new SolidColorBrush(Color.FromRgb(Mix(color.R, Dark ? .52 : .16), Mix(color.G, Dark ? .52 : .16), Mix(color.B, Dark ? .52 : .16)));
-        focus.Freeze(); r["Focus"] = focus;
         var tint = new SolidColorBrush(color) { Opacity = Dark ? .24 : .115 }; tint.Freeze(); r["Tint"] = tint;
+        r["OnAccent"] = Luminance(color) > .179 ? Brushes.Black : Brushes.White;
+        // Check foregrounds against the tinted selection as well as the surrounding surface.
+        var surface = Swatches.Parse(Dark ? "#23252D" : "#F5F6FA");
+        var selected = Blend(surface, color, tint.Opacity);
+        r["Focus"] = ContrastBrush(color, selected, 4.5);
+        r["AccentStroke"] = ContrastBrush(color, Swatches.Parse(Dark ? "#383B48" : "#DFE2EB"), 3);
+    }
+    static double Luminance(Color c) => .2126 * c.ScR + .7152 * c.ScG + .0722 * c.ScB;
+    static Color Blend(Color a, Color b, double amount)
+    {
+        byte Mix(byte x, byte y) => (byte)Math.Round(x + (y - x) * amount);
+        return Color.FromRgb(Mix(a.R, b.R), Mix(a.G, b.G), Mix(a.B, b.B));
+    }
+    static SolidColorBrush ContrastBrush(Color color, Color background, double minimum)
+    {
+        double surface = Luminance(background) + .05;
+        for (int step = 0; step <= 20; step++)
+        {
+            var candidate = Blend(color, Dark ? Colors.White : Colors.Black, step / 20d);
+            double ink = Luminance(candidate) + .05;
+            if ((Dark ? ink / surface : surface / ink) < minimum) continue;
+            var brush = new SolidColorBrush(candidate);
+            brush.Freeze();
+            return brush;
+        }
+        return Dark ? Brushes.White : Brushes.Black;
     }
     public static void WindowStyleFor(Window w)
     {

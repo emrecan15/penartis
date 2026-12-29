@@ -1,6 +1,6 @@
 ﻿param([string]$Exe='src/penflow/bin/Release/net10.0-windows/penflow.exe',[int]$Cycles=0,[switch]$CheckCursor)
 $ErrorActionPreference='Stop'
-if(Get-Process penflow -ErrorAction SilentlyContinue){throw 'Exit penflow before running desktop QA.'}
+if(Get-Process penflow -ErrorAction SilentlyContinue){throw 'Exit Penartis before running desktop QA.'}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System;
@@ -87,7 +87,7 @@ try {
 $env:PENFLOW_PROFILE=$null
 do {
     Start-Sleep -Milliseconds 10
-    $bar=[Probe]::Find('penflow')
+    $bar=[Probe]::Find('Penartis')
 } until ([Probe]::IsWindowVisible($bar) -or $timer.ElapsedMilliseconds -gt 10000)
 "visible toolbar ms $($timer.ElapsedMilliseconds)"
 Start-Sleep -Milliseconds 600
@@ -116,7 +116,7 @@ if ($CheckCursor) {
 $h=[Probe]::WindowFromPoint(1288490189100L)
 "foreground preserved $($foreground -eq [Probe]::GetForegroundWindow()) Ctrl+Z registered $(-not [Probe]::Available($form.Handle,2,90))"
 "surface $h"; [Probe]::Bar($bar)
-if(!$h.ToInt64() -or $h -ne [Probe]::Find('penflow Surface')){throw 'surface not hit'}
+if(!$h.ToInt64() -or $h -ne [Probe]::Find('Penartis Surface')){throw 'surface not hit'}
 function Send-Stroke {
 $pos=300*65536+220
 [void][Probe]::PostMessage($h,0x201,1,$pos)
@@ -155,7 +155,7 @@ Send-Tool ([char]269)
 [void][Probe]::PostMessage($h,0x201,1,19661100)
 [void][Probe]::PostMessage($h,0x202,0,19661100)
 Start-Sleep -Milliseconds 700
-$editor=[Probe]::Find('PenFlow · Text')
+$editor=[Probe]::Find('Penartis · Text')
 "editor $editor"
 "Ctrl+Z free during text edit $([Probe]::Available($form.Handle,2,90))"
 if([Probe]::Owned($editor,$p.Id)){[void][Probe]::PostMessage($editor,16,0,0)}
@@ -172,7 +172,7 @@ $p.Refresh()
 for($n=1;$n -le $Cycles;$n++){
     Send-Tool S
     Start-Sleep -Milliseconds 200
-    $settings=[Probe]::Find('PenFlow · Settings')
+    $settings=[Probe]::Find('Penartis · Settings')
     if(![Probe]::Owned($settings,$p.Id)){throw 'No settings window'}
     [void][Probe]::PostMessage($settings,16,0,0)
     Start-Sleep -Milliseconds 250

@@ -124,8 +124,8 @@ public class ReleaseTests
     {
         var assembly = typeof(Document).Assembly;
         var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location);
-        Assert.Equal("PenFlow", info.ProductName);
-        Assert.Equal("PenFlow", info.FileDescription);
+        Assert.Equal("Penartis", info.ProductName);
+        Assert.Equal("Penartis", info.FileDescription);
         Assert.Equal("Emre Can", info.CompanyName);
         Assert.Equal(assembly.GetName().Version!.ToString(3), info.ProductVersion);
         Assert.Equal(assembly.GetName().Version!.ToString(), info.FileVersion);

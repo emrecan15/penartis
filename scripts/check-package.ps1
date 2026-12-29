@@ -2,7 +2,7 @@
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $release=Join-Path $root 'artifacts\release'
-if (Get-Process penflow -ErrorAction SilentlyContinue) { throw 'Close Penartis before package checks.' }
+if (Get-Process penartis -ErrorAction SilentlyContinue) { throw 'Close Penartis before package checks.' }
 $work=Join-Path $root ('artifacts\qa-'+[guid]::NewGuid())
 New-Item -ItemType Directory -Path $work | Out-Null
 foreach($name in 'penartis-portable-x64.zip','penartis-setup-x64.exe'){
@@ -22,14 +22,14 @@ public class PackageWindow {
 }
 "@
 function Test-Distribution([string]$directory) {
-    $metadata=(Get-Item "$directory\penflow.exe").VersionInfo
-    $version=([xml](Get-Content -Raw "$root\src\penflow\penflow.csproj")).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+    $metadata=(Get-Item "$directory\penartis.exe").VersionInfo
+    $version=([xml](Get-Content -Raw "$root\src\penartis\penartis.csproj")).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
     if ($metadata.ProductVersion -ne $version -or $metadata.ProductName -cne 'Penartis' -or
         $metadata.CompanyName -cne 'Emre Can' -or $metadata.FileDescription -cne 'Penartis') {throw 'Unexpected executable metadata.'}
-    $profile=$env:PENFLOW_PROFILE
-    $env:PENFLOW_PROFILE='1'
-    try { $app=Start-Process -FilePath "$directory\penflow.exe" -WorkingDirectory $directory -WindowStyle Hidden -PassThru }
-    finally { $env:PENFLOW_PROFILE=$profile }
+    $profile=$env:PENARTIS_PROFILE
+    $env:PENARTIS_PROFILE='1'
+    try { $app=Start-Process -FilePath "$directory\penartis.exe" -WorkingDirectory $directory -WindowStyle Hidden -PassThru }
+    finally { $env:PENARTIS_PROFILE=$profile }
     $deadline=(Get-Date).AddSeconds(20)
     do {
         Start-Sleep -Milliseconds 100
@@ -53,10 +53,10 @@ function Test-Distribution([string]$directory) {
 Test-Distribution "$work\portable"
 if(!$Install){return}
 
-$uninstallKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{06F8CE83-BE7D-4E67-AFB3-E25F0FD2828C}_is1'
+$uninstallKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6849BD9E-2348-45F4-8596-7C66A6C2FBFF}_is1'
 $link=Join-Path ([Environment]::GetFolderPath('Programs')) 'Penartis.lnk'
 if((Test-Path -LiteralPath $uninstallKey) -or (Test-Path -LiteralPath $link)){throw 'Use a Windows account without an existing Penartis installation.'}
-$settings="$env:LOCALAPPDATA\penflow\settings.json"
+$settings="$env:LOCALAPPDATA\penartis\settings.json"
 if(Test-Path $settings){$before=(Get-FileHash $settings).Hash}
 $destination="$work\installed"
 function Invoke-Setup([string]$file,[string[]]$options) {
@@ -71,7 +71,7 @@ try {
         if(!(Test-Path -LiteralPath $uninstallKey)){throw 'Missing uninstall key.'}
         $entry=Get-ItemProperty -LiteralPath $uninstallKey
         if ($entry.DisplayName -cne 'Penartis' -or $entry.Publisher -cne 'Emre Can' -or
-            $entry.DisplayVersion -ne (Get-Item "$destination\penflow.exe").VersionInfo.ProductVersion){throw 'Unexpected Installed Apps metadata.'}
+            $entry.DisplayVersion -ne (Get-Item "$destination\penartis.exe").VersionInfo.ProductVersion){throw 'Unexpected Installed Apps metadata.'}
         Test-Distribution $destination
         "$step passed"
     }
@@ -80,6 +80,6 @@ try {
         Invoke-Setup "$destination\unins000.exe" $flags
     }
 }
-if((Test-Path "$destination\penflow.exe") -or (Test-Path -LiteralPath $link) -or (Test-Path -LiteralPath $uninstallKey)){throw 'Incomplete uninstall.'}
+if((Test-Path "$destination\penartis.exe") -or (Test-Path -LiteralPath $link) -or (Test-Path -LiteralPath $uninstallKey)){throw 'Incomplete uninstall.'}
 if($before -and $before -ne (Get-FileHash $settings).Hash){throw 'Preferences changed.'}
 'Uninstall and settings preservation passed.'

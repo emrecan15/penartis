@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet test penflow.sln -c Release
+      - run: dotnet test penartis.sln -c Release
       - name: Ensure Inno Setup is installed
         shell: pwsh
         run: |

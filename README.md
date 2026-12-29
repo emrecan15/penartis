@@ -20,10 +20,10 @@ Penartis is a Windows desktop annotation app by **Emre Can**. Draw over a presen
 
 ## Download and installation
 
-Choose a Windows x64 package from [GitHub Releases](https://github.com/emrecan15/penflow/releases). Earlier releases use the PenFlow name. Penartis keeps the executable name `penflow.exe` for existing shortcuts and startup entries.
+Choose a Windows x64 package from [GitHub Releases](https://github.com/emrecan15/penartis/releases). The installer defaults to `%LOCALAPPDATA%\Programs\penartis`. Both desktop editions use `%LOCALAPPDATA%\penartis` for settings, imported cursors and diagnostics. Earlier installations and profiles stay separate. Exit other annotation apps before starting Penartis to avoid shortcut conflicts.
 
 - **Installer** — Run `penartis-setup-x64.exe` and open **Penartis** from Start. To upgrade, exit Penartis from the tray and run the new installer.
-- **Portable** — Extract all of `penartis-portable-x64.zip` and open `penflow.exe` in the extracted folder.
+- **Portable** — Extract all of `penartis-portable-x64.zip` and open `penartis.exe` in the extracted folder.
 
 Both editions include the .NET runtime and share your Windows user preferences. Export any drawings you want to keep before exiting. The packages are unsigned, so Windows SmartScreen may show a warning. Compare the download's SHA-256 hash with `SHA256SUMS.txt` from the same release.
 
@@ -56,9 +56,9 @@ C#, .NET 10, WPF and the Windows pointer APIs. The installer uses Inno Setup 6.
 Install the .NET 10 SDK on Windows and run these commands from the repository root.
 
 ```powershell
-dotnet build penflow.sln -c Release
-dotnet test penflow.sln -c Release --no-build
-dotnet run --project src/penflow -c Release --no-build
+dotnet build penartis.sln -c Release
+dotnet test penartis.sln -c Release --no-build
+dotnet run --project src/penartis -c Release --no-build
 ```
 
 With Inno Setup 6 installed, run `.\scripts\release.ps1` to build both packages and checksums in `artifacts\release`.

@@ -1,4 +1,9 @@
-﻿# Phase 03.5 — Penartis branding and accents
+﻿# Phase 03.6 — Penartis technical identity
+
+- Renamed the [repository](https://github.com/emrecan15/penartis), solution, projects, binaries and resources. The installer, startup registrations, session mutexes, profiles and development MSIX now use separate Penartis identities. No migration or removal of prior installations or data.
+- Windows x64 Release built with zero warnings or errors. All 88 non-stress tests passed. Verified setup metadata, release checksums, portable and MSIX payloads, package identity and the original ICO. Installation, GUI and hardware checks remain unverified.
+
+# Phase 03.5 — Penartis branding and accents
 
 - Applied the supplied icon and package logos. Kept the installer ID, executable, repository, startup registrations, mutex names and profile locations stable. The Store display name is Penartis – Screen Pen.
 - Soft Amber is the new default. Existing accents are retained. The inline picker shares the drawing palette and keeps UI edits separate from ink.
@@ -21,17 +26,17 @@
 - Windows x64 Release build passed with no warnings or errors. All 88 tests passed. A synthetic button click verified the destination without launching a browser. An offscreen WPF check verified English and Turkish labels, layout and theme brushes in Light, Dark and System modes.
 - Manual keyboard and screen reader checks, actual browser launch and browser failure handling remain unverified.
 
-# PenFlow 1.0.1
+# Penartis 1.0.1
 
 Native input consumed mouse movement before WPF could update the cursor. Windows could still route the stationary cursor to the previous app until the transparent layer became interactive. Surfaces now answer client cursor requests and ask Windows to reassess the hit target on mode changes. The captured popup and test pad share the same selection. Imported handles are released on replacement and shutdown. Successful saves retain the current and backup imports.
 
 - Release build clean, 87 tests passed. Run scripts/smoke.ps1 with -CheckCursor on a single primary display to verify Windows cursor handles using actual pointer movement. This moves the pointer and restores its position.
 - On one Windows desktop, verified 16 consecutive stationary Pen activations, toolbar return, popup capture and dismissal, color and width changes, Default and Crosshair in the test pad, .ani and .cur imports, tool transitions, click-through, foreground focus and single-instance recovery. Confirmed the saved .ani selection across installed and portable launches and missing-file fallback. The original settings and backup were restored byte-for-byte.
 - The matched 12-cycle smoke workload processed 852 messages with two peak strokes. Input mean/p95 measured 0.0370/0.0678 ms and rendering preparation 0.1049/0.4296 ms. Allocations were 21.47 MiB, private memory 186.7 MiB, working set 262.3 MiB and handles 1,909. These single-run measurements exclude input-to-display latency.
-- Verified the PenFlow 1.0.1 wizard and upgraded an existing 1.0.0 installation in place. One Windows uninstall entry showed PenFlow, Emre Can and 1.0.1. Settings, backup, four QA cursor files and install location were unchanged. The portable build loaded its bundled runtime. Both packages are unsigned.
+- Verified the Penartis 1.0.1 wizard and upgraded an existing 1.0.0 installation in place. One Windows uninstall entry showed Penartis, Emre Can and 1.0.1. Settings, backup, four QA cursor files and install location were unchanged. The portable build loaded its bundled runtime. Both packages are unsigned.
 - Still check visible animation on hardware, physical tablet hover and pressure, mixed-DPI displays, sign-in launch and clean Windows machines without .NET. The extended memory workload remains above target.
 
-## PenFlow 1.0.0 · release candidate
+## Penartis 1.0.0 · release candidate
 
 All four planned phases implemented. Windows x64 self-contained installer and portable ZIP are unsigned. Phase 4 added rotated ellipse fitting, ink coverage for concave lassos, tapered stroke hits, dot pressure and release endpoint fixes, capture interruption handling, resume recovery, per-monitor popover positioning and a shared app/tray icon. Logs rotate at 1 MiB. History keeps original edits while detached visuals can be collected.
 

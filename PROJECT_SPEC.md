@@ -4,7 +4,7 @@ Penartis is a native Windows 10/11 x64 desktop annotation app for daily handwrit
 
 ## Architecture
 
-- Penartis uses the reserved Store display name **Penartis – Screen Pen**. Keep the existing executable, package family, installer ID, startup and storage identifiers stable across upgrades.
+- Penartis uses the reserved Store display name **Penartis – Screen Pen**. The installer and portable app run `penartis.exe` with a shared per-user profile. MSIX uses separate package storage and a Windows startup task. No migration from earlier product identities is performed.
 - Appearance supports Light, Dark and System themes. New profiles use Soft Amber. Presets and custom HEX, RGB and HSV edits affect only the interface.
 
 - App owns the session mutex, display lifecycle, shortcut registrations and shutdown. Toolbar binds to Tools. Preferences and diagnostics stay in Local AppData.

@@ -1,6 +1,6 @@
-﻿param([string]$Exe='src/penflow/bin/Release/net10.0-windows/penflow.exe',[int]$Cycles=0,[switch]$CheckCursor)
+﻿param([string]$Exe='src/penartis/bin/Release/net10.0-windows/penartis.exe',[int]$Cycles=0,[switch]$CheckCursor)
 $ErrorActionPreference='Stop'
-if(Get-Process penflow -ErrorAction SilentlyContinue){throw 'Exit Penartis before running desktop QA.'}
+if(Get-Process penartis -ErrorAction SilentlyContinue){throw 'Exit Penartis before running desktop QA.'}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System;
@@ -78,13 +78,13 @@ $form.TopMost=$true
 $form.Show()
 [System.Windows.Forms.Application]::DoEvents()
 "form $($form.Handle)"
-$env:PENFLOW_PROFILE='1'
+$env:PENARTIS_PROFILE='1'
 $timer=[Diagnostics.Stopwatch]::StartNew()
 $foreground=[Probe]::GetForegroundWindow()
 $original=[Windows.Forms.Cursor]::Position
 $p=Start-Process $Exe -WindowStyle Hidden -PassThru
 try {
-$env:PENFLOW_PROFILE=$null
+$env:PENARTIS_PROFILE=$null
 do {
     Start-Sleep -Milliseconds 10
     $bar=[Probe]::Find('Penartis')
@@ -192,5 +192,5 @@ if(!$p.WaitForExit(5000)){throw 'Did not exit'}
 if ($CheckCursor) {[void][Probe]::SetCursorPos($original.X,$original.Y)}
 $form.Close()
 Start-Sleep -Milliseconds 500
-Get-Content "$env:LOCALAPPDATA/penflow/penflow.log" -Tail 3
+Get-Content "$env:LOCALAPPDATA/penartis/penartis.log" -Tail 3
 }

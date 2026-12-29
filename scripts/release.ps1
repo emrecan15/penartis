@@ -9,12 +9,12 @@ $compiler = @(
 ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 if (!$compiler) { throw 'Install Inno Setup 6 first.' }
 New-Item -ItemType Directory -Force -Path $release | Out-Null
-dotnet publish "$root\src\penflow\penflow.csproj" -c Release -r win-x64 --self-contained true -o $stage -p:DebugType=None -p:DebugSymbols=false
+dotnet publish "$root\src\penartis\penartis.csproj" -c Release -r win-x64 --self-contained true -o $stage -p:DebugType=None -p:DebugSymbols=false
 if ($LASTEXITCODE) { throw 'Publish failed.' }
-foreach ($file in 'penflow.exe','penflow.dll','hostfxr.dll','coreclr.dll','PresentationCore.dll','PresentationFramework.dll','wpfgfx_cor3.dll') {
+foreach ($file in 'penartis.exe','penartis.dll','hostfxr.dll','coreclr.dll','PresentationCore.dll','PresentationFramework.dll','wpfgfx_cor3.dll') {
     if (!(Test-Path -LiteralPath (Join-Path $stage $file))) { throw "Missing $file" }
 }
-$version = ([xml](Get-Content -Raw "$root\src\penflow\penflow.csproj")).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+$version = ([xml](Get-Content -Raw "$root\src\penartis\penartis.csproj")).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version.' }
 function Test-Metadata([string]$path) {
     $info = (Get-Item -LiteralPath $path).VersionInfo
@@ -22,8 +22,8 @@ function Test-Metadata([string]$path) {
         throw "Unexpected product metadata in $path ($($info.ProductVersion), $($info.ProductName), $($info.CompanyName))"
     }
 }
-Test-Metadata "$stage\penflow.exe"
-& $compiler /Qp "/DAppVersion=$version" "/DPublishDir=$stage" "/O$release" "$PSScriptRoot\penflow.iss"
+Test-Metadata "$stage\penartis.exe"
+& $compiler /Qp "/DAppVersion=$version" "/DPublishDir=$stage" "/O$release" "$PSScriptRoot\penartis.iss"
 if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
 Test-Metadata "$release\penartis-setup-x64.exe"
 $zip = Join-Path $release 'penartis-portable-x64.zip'

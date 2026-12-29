@@ -18,11 +18,11 @@ You can save a PNG to a location you choose or copy the image to the Windows cli
 
 ## Settings, cursor files and diagnostics
 
-The installer and portable editions share `%LOCALAPPDATA%\penflow` under your Windows account. The MSIX edition uses its own `%LOCALAPPDATA%\Packages\<package family>\LocalState\penflow` folder. It does not import your other editions' settings. In **Settings → About**, choose **Open log folder** to inspect the active folder.
+The installer and portable editions share `%LOCALAPPDATA%\penartis` under your Windows account. The MSIX edition uses its own `%LOCALAPPDATA%\Packages\<package family>\LocalState\penartis` folder. It does not import your other editions' settings. In **Settings → About**, choose **Open log folder** to inspect the active folder.
 
 - `settings.json` and its recovery copy `settings.json.bak` can contain language, theme, toolbar position, startup preferences, shortcuts, colors, pen settings and names you give presets. A temporary file is used during saves. Penartis reads the Windows theme preference in System mode.
 - When you import a cursor, Penartis copies the selected file into `Cursors` under a generated name. It removes old managed copies during successful settings saves, keeping those referenced by current and backup settings. Your original file remains where you selected it.
-- `penflow.log` records timestamps, rendering information, stroke and input counts, memory use, performance timings and errors for troubleshooting. Errors may include file paths, your Windows account name or other details from an exception. Optional performance profiling adds timing and allocation statistics. When the log reaches 1 MiB, the next write rotates it to `penflow.log.1`, replacing the previous copy.
+- `penartis.log` records timestamps, rendering information, stroke and input counts, memory use, performance timings and errors for troubleshooting. Errors may include file paths, your Windows account name or other details from an exception. Optional performance profiling adds timing and allocation statistics. When the log reaches 1 MiB, the next write rotates it to `penartis.log.1`, replacing the previous copy.
 
 These files rely on Windows account and file permissions. Penartis does not separately encrypt them. Anyone with access to the files may read them. Review logs before sharing them for support.
 
@@ -30,7 +30,7 @@ Launch at sign-in is optional. The installer and portable editions register the 
 
 ## Websites and voluntary support
 
-The About page opens [GitHub](https://github.com/emrecan15/penflow) or, where available, [Buy Me a Coffee](https://buymeacoffee.com/emrecan15) in your default browser only when you select the corresponding link. Penartis passes a fixed web address without attaching your work or settings. The site receives normal browser requests, which may include your IP address and cookies. Its own privacy practices apply to your visit and any information you submit. Support is optional. Penartis does not process payment details.
+The About page opens [GitHub](https://github.com/emrecan15/penartis) or, where available, [Buy Me a Coffee](https://buymeacoffee.com/emrecan15) in your default browser only when you select the corresponding link. Penartis passes a fixed web address without attaching your work or settings. The site receives normal browser requests, which may include your IP address and cookies. Its own privacy practices apply to your visit and any information you submit. Support is optional. Penartis does not process payment details.
 
 ## Your choices and deletion
 

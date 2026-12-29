@@ -1,4 +1,9 @@
-﻿# Phase 01 — Voluntary support
+﻿# Phase 02 — Microsoft Store readiness
+
+- Completed the [source audit](docs/MICROSOFT_STORE_READINESS.md) and [privacy draft](docs/PRIVACY_POLICY_DRAFT.md). Windows x64 Release built cleanly and all 88 tests passed. No MSIX, WACK or physical device testing in this phase.
+- Next, confirm Partner Center identity and prototype packaged startup and isolated storage. Verify coexistence with both existing editions before submission.
+
+# Phase 01 — Voluntary support
 
 - Added optional support in Settings → About, the README and GitHub funding metadata. No version or packaging changes.
 - Windows x64 Release build passed with no warnings or errors. All 88 tests passed. A synthetic button click verified the destination without launching a browser. An offscreen WPF check verified English and Turkish labels, layout and theme brushes in Light, Dark and System modes.

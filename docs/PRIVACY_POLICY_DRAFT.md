@@ -1,0 +1,41 @@
+# PenFlow privacy policy
+
+**Draft for PenFlow 1.0.1 · Emre Can** — Effective date pending publication
+
+PenFlow lets you draw over your Windows desktop, annotate a board and export images. You can use it offline without an account. PenFlow processes your work on your device. It does not automatically send your drawings, screen contents, preferences or diagnostics to Emre Can. The app has no built-in advertising, analytics or remote crash reporting.
+
+## Drawing and keyboard input
+
+PenFlow uses mouse and pen positions, timing, pointer identifiers and available pressure readings to draw strokes and show pen feedback. It processes text you enter for annotations. Boards, annotations and undo history stay in memory during your session. Exiting PenFlow discards unsaved work. Hiding the toolbar can leave the session running.
+
+Windows tells PenFlow when a registered shortcut is pressed, including while another app has focus. PenFlow also checks Shift while drawing shapes and accepts key combinations when you configure shortcuts. It does not keep a record of your typing in other applications.
+
+## Screenshots and clipboard
+
+When you choose a capture command or use an assigned shortcut, PenFlow can capture all screens, the monitor containing the toolbar or a selected region. **Visible information from other apps and notifications may be included.** Capture occurs before the save dialog appears. Cancelling the dialog leaves no new PNG from that command. Transparent export renders your annotations without the desktop.
+
+You can save a PNG to a location you choose or copy the image to the Windows clipboard. Text fields also support ordinary clipboard commands. PenFlow does not monitor clipboard history. Other apps can access clipboard contents, and Windows may retain or sync them according to your settings. A shared or synchronized folder may make files available to others. Review images before sharing them.
+
+## Settings, cursor files and diagnostics
+
+The installer and portable editions share `%LOCALAPPDATA%\penflow` under your Windows account. In **Settings → About**, choose **Open log folder** to inspect it.
+
+- `settings.json` and its recovery copy `settings.json.bak` can contain language, theme, toolbar position, startup preferences, shortcuts, colors, pen settings and names you give presets. A temporary file is used during saves. PenFlow reads the Windows theme preference in System mode.
+- When you import a cursor, PenFlow copies the selected file into `Cursors` under a generated name. It removes old managed copies during successful settings saves, keeping those referenced by current and backup settings. Your original file remains where you selected it.
+- `penflow.log` records timestamps, rendering information, stroke and input counts, memory use, performance timings and errors for troubleshooting. Errors may include file paths, your Windows account name or other details from an exception. Optional performance profiling adds timing and allocation statistics. When the log reaches 1 MiB, the next write rotates it to `penflow.log.1`, replacing the previous copy.
+
+These files rely on Windows account and file permissions. PenFlow does not separately encrypt them. Anyone with access to the files may read them. Review logs before sharing them for support.
+
+If you enable launch at sign-in, PenFlow saves its executable path in your Windows account's startup registry settings. You can disable it in PenFlow settings.
+
+## Websites and voluntary support
+
+The About page opens [GitHub](https://github.com/emrecan15/penflow) or [Buy Me a Coffee](https://buymeacoffee.com/emrecan15) in your default browser only when you select the corresponding link. PenFlow passes a fixed web address without attaching your work or settings. The site receives normal browser requests, which may include your IP address and cookies. Its own privacy practices apply to your visit and any information you submit. Support is optional. PenFlow does not process payment details.
+
+## Your choices and deletion
+
+To remove local preferences, backups, imported copies and logs, disable launch at sign-in, choose **Exit** from the tray menu and delete the PenFlow data folder above. This resets both desktop editions. Uninstalling the installer edition or removing the portable files can leave this folder in place. Delete exported images, synchronized copies and clipboard history separately using Windows or the service you chose.
+
+## Contact
+
+For privacy questions, contact Emre Can at **[private contact address to be confirmed before publication]**. Please avoid posting personal information, screenshots or diagnostic logs in public issues.

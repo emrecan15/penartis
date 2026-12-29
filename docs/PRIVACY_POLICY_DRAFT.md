@@ -18,7 +18,7 @@ You can save a PNG to a location you choose or copy the image to the Windows cli
 
 ## Settings, cursor files and diagnostics
 
-The installer and portable editions share `%LOCALAPPDATA%\penflow` under your Windows account. In **Settings → About**, choose **Open log folder** to inspect it.
+The installer and portable editions share `%LOCALAPPDATA%\penflow` under your Windows account. The MSIX edition uses its own `%LOCALAPPDATA%\Packages\<package family>\LocalState\penflow` folder. It does not import your other editions' settings. In **Settings → About**, choose **Open log folder** to inspect the active folder.
 
 - `settings.json` and its recovery copy `settings.json.bak` can contain language, theme, toolbar position, startup preferences, shortcuts, colors, pen settings and names you give presets. A temporary file is used during saves. PenFlow reads the Windows theme preference in System mode.
 - When you import a cursor, PenFlow copies the selected file into `Cursors` under a generated name. It removes old managed copies during successful settings saves, keeping those referenced by current and backup settings. Your original file remains where you selected it.
@@ -26,15 +26,17 @@ The installer and portable editions share `%LOCALAPPDATA%\penflow` under your Wi
 
 These files rely on Windows account and file permissions. PenFlow does not separately encrypt them. Anyone with access to the files may read them. Review logs before sharing them for support.
 
-If you enable launch at sign-in, PenFlow saves its executable path in your Windows account's startup registry settings. You can disable it in PenFlow settings.
+Launch at sign-in is optional. The installer and portable editions register the executable path in your Windows account's startup registry settings. The MSIX edition uses a separate Windows startup task. You can turn startup off in PenFlow or manage the task in Windows Startup Apps, subject to your organization's policies.
 
 ## Websites and voluntary support
 
-The About page opens [GitHub](https://github.com/emrecan15/penflow) or [Buy Me a Coffee](https://buymeacoffee.com/emrecan15) in your default browser only when you select the corresponding link. PenFlow passes a fixed web address without attaching your work or settings. The site receives normal browser requests, which may include your IP address and cookies. Its own privacy practices apply to your visit and any information you submit. Support is optional. PenFlow does not process payment details.
+The About page opens [GitHub](https://github.com/emrecan15/penflow) or, where available, [Buy Me a Coffee](https://buymeacoffee.com/emrecan15) in your default browser only when you select the corresponding link. PenFlow passes a fixed web address without attaching your work or settings. The site receives normal browser requests, which may include your IP address and cookies. Its own privacy practices apply to your visit and any information you submit. Support is optional. PenFlow does not process payment details.
 
 ## Your choices and deletion
 
-To remove local preferences, backups, imported copies and logs, disable launch at sign-in, choose **Exit** from the tray menu and delete the PenFlow data folder above. This resets both desktop editions. Uninstalling the installer edition or removing the portable files can leave this folder in place. Delete exported images, synchronized copies and clipboard history separately using Windows or the service you chose.
+To remove local preferences, backups, imported copies and logs, disable launch at sign-in, choose **Exit** from the tray menu and delete the relevant PenFlow data folder above. Deleting the shared folder resets both installer and portable editions. Removing either edition can leave that folder in place.
+
+Normal MSIX updates within the same package family retain the package's local files. Windows normally removes those files on reset or uninstall. Back up anything you need first. Delete exported images outside the app folder, synchronized copies and clipboard history separately using Windows or the service you chose.
 
 ## Contact
 

@@ -142,14 +142,48 @@ internal sealed partial class Settings : Window
         }
         return Card(choices, 2, 10, "Base");
     }
-    void General()
+    CheckBox StartupToggle()
     {
-        Group("Startup", Pair(Txt(T("Start in")), Pick(["Mouse mode", "Drawing mode"], p.StartDrawing ? 1 : 0, i => p.StartDrawing = i == 1)),
-            Toggle("Launch at Windows startup", p.RunAtLogin, v =>
+        if (Distribution.Family == null)
+            return Toggle("Launch at Windows startup", p.RunAtLogin, v =>
             {
                 if (Local.Startup(v)) p.RunAtLogin = v;
                 else { Navigate(0); status.Text = T("Could not update Windows startup."); }
-            }),
+            });
+
+        var box = new CheckBox { Content = T("Launch at Windows startup"), IsEnabled = false, IsChecked = null };
+        bool busy = false;
+        async Task Refresh(bool? request = null)
+        {
+            if (busy) return;
+            busy = true;
+            box.IsEnabled = false;
+            try
+            {
+                var state = await SignIn.Packaged(request);
+                box.IsChecked = state.Enabled;
+                box.IsEnabled = state.Editable;
+                box.Content = T("Launch at Windows startup") + (state.Editable ? "" : " · " + T("Managed by Windows"));
+            }
+            catch (Exception ex)
+            {
+                Local.Log(ex);
+                box.IsChecked = null;
+                box.Content = T("Could not update Windows startup.");
+            }
+            finally { busy = false; }
+        }
+        void ActivatedAgain(object? sender, EventArgs e) => _ = Refresh();
+        Activated += ActivatedAgain;
+        release = () => Activated -= ActivatedAgain;
+        box.Click += async (_, _) => await Refresh(box.IsChecked);
+        _ = Refresh();
+        return box;
+    }
+    void General()
+    {
+        Group("Startup", Pair(Txt(T("Start in")), Pick(["Mouse mode", "Drawing mode"], p.StartDrawing ? 1 : 0, i => p.StartDrawing = i == 1)),
+            StartupToggle(),
             Toggle("Minimize to tray on close", p.MinimizeToTray, v => p.MinimizeToTray = v),
             Toggle("Restore toolbar position", p.Restore, v => p.Restore = v));
         Group("Language", Pair(Txt(T("Interface language")), Pick(["English", "Türkçe"], p.Language == "tr" ? 1 : 0, i =>
@@ -218,6 +252,7 @@ internal sealed partial class Settings : Window
         Group("PenFlow", Txt(T("Version") + " " + Version() + "   ·   Emre Can", 14, "Muted"),
             Btn("github.com/emrecan15/penflow", () => Open("https://github.com/emrecan15/penflow"), null, true),
             Btn(T("Open log folder"), () => Open(Local.Folder), null, true));
+        if (!Distribution.ShowSupport) return;
         Group("Support Development",
             Txt(T("Support is entirely optional. All PenFlow features remain free."), 13, "Muted"),
             SupportButton(Open));

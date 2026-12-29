@@ -7,7 +7,8 @@ namespace penflow.Services;
 
 internal static class Local
 {
-    internal static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "penflow");
+    internal static readonly string Folder = Distribution.DataFolder(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Distribution.Family);
     static readonly string FileName = Path.Combine(Folder, "settings.json");
     public static void Log(object value)
     {
@@ -65,6 +66,7 @@ internal static class Local
     }
     public static bool Startup(bool enable)
     {
+        if (Distribution.Family != null) return false;
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");

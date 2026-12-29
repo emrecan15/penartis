@@ -48,7 +48,7 @@ internal sealed partial class Toolbar : Window
     {
         tools = state; p = tools.Options; command = action;
         WindowStyleFor(this);
-        Title = "PenFlow"; WindowStyle = WindowStyle.None; AllowsTransparency = true;
+        Title = Distribution.ToolbarTitle; WindowStyle = WindowStyle.None; AllowsTransparency = true;
         Background = Brushes.Transparent; ResizeMode = ResizeMode.NoResize;
         ShowActivated = false; SizeToContent = SizeToContent.WidthAndHeight;
         Width = 55; Height = 55; SizeToContent = SizeToContent.Manual;

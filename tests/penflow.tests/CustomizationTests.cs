@@ -14,6 +14,26 @@ namespace penflow.tests;
 
 public sealed class CustomizationTests
 {
+    [Fact]
+    public void PackageStorageIsSeparateFromDesktopAndOtherFamilies()
+    {
+        var root = Path.GetTempPath();
+        Assert.Equal(Path.Combine(root, "penflow"), Distribution.DataFolder(root, null));
+        Assert.Equal(Path.Combine(root, "Packages", "family", "LocalState", "penflow"),
+            Distribution.DataFolder(root, "family"));
+        Assert.NotEqual(Distribution.DataFolder(root, "family"), Distribution.DataFolder(root, "other"));
+    }
+
+    [Fact]
+    public void StartupChangesRequireExplicitActionAndEditableState()
+    {
+        Assert.False(new SignIn(false, true).ShouldChange(null));
+        Assert.False(new SignIn(false, false).ShouldChange(true));
+        Assert.False(new SignIn(true, false).ShouldChange(false));
+        Assert.True(new SignIn(false, true).ShouldChange(true));
+        Assert.True(new SignIn(true, true).ShouldChange(false));
+    }
+
     static void WithSettings(Action<string> run)
     {
         var folder = Directory.CreateTempSubdirectory("penflow-");

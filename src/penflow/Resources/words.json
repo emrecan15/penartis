@@ -92,6 +92,7 @@
   "Startup": "Başlangıç",
   "Start in": "Başlangıç modu",
   "Launch at Windows startup": "Windows ile başlat",
+  "Managed by Windows": "Windows tarafından yönetiliyor",
   "Could not update Windows startup.": "Windows başlangıç ayarı değiştirilemedi.",
   "Minimize to tray on close": "Kapatırken sistem tepsisine küçült",
   "Restore toolbar position": "Araç çubuğunun konumunu hatırla",

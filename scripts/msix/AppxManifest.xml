@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+         xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap5 uap10 rescap">
+  <!-- Development only. The packaging script replaces these values as a set for Store builds. -->
+  <Identity Name="penflow.Development" Publisher="CN=PenFlow Development" Version="1.0.1.0" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>PenFlow (Development)</DisplayName>
+    <PublisherDisplayName>Emre Can</PublisherDisplayName>
+    <Logo>Assets\logo50.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US"/>
+    <Resource Language="tr-TR"/>
+  </Resources>
+  <Applications>
+    <Application Id="PenFlow" Executable="penflow.exe" uap10:RuntimeBehavior="packagedClassicApp" uap10:TrustLevel="mediumIL">
+      <uap:VisualElements DisplayName="PenFlow (Development)" Description="PenFlow desktop annotation"
+                          Square44x44Logo="Assets\logo44.png" Square150x150Logo="Assets\logo150.png" BackgroundColor="transparent"/>
+      <Extensions>
+        <uap5:Extension Category="windows.startupTask" Executable="penflow.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="penflowStartup" Enabled="false" DisplayName="PenFlow (Development)"/>
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+</Package>

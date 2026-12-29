@@ -1,0 +1,31 @@
+name: MSIX prototype
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/msix.yml'
+      - 'scripts/msix/**'
+      - 'src/penflow/**'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore penflow.sln
+      - run: dotnet build penflow.sln -c Release --no-restore
+      - run: dotnet test penflow.sln -c Release --no-build --filter "FullyQualifiedName!~StressTests"
+      - name: Publish, pack and validate development MSIX
+        shell: pwsh
+        run: ./scripts/msix/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: penflow-msix-dev-x64
+          path: artifacts/msix/*.msix
+          if-no-files-found: error
+          compression-level: 0

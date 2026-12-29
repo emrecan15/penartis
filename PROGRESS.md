@@ -1,4 +1,9 @@
-﻿# Phase 02 — Microsoft Store readiness
+﻿# Phase 03 — MSIX prototype
+
+- [Build and installation](docs/MICROSOFT_STORE_READINESS.md) for the independent self-contained development MSIX. Windows x64 Release built with zero warnings/errors. All 87 non-stress tests passed, including synthetic storage and sign-in checks. MakeAppx and archive checks passed.
+- Windows denied loose development registration (0x80073CFF). No packaged launch or runtime behavior was verified. Test a signed install on a configured device. Defer the manual matrix and WACK to Phase 05.
+
+# Phase 02 — Microsoft Store readiness
 
 - Completed the [source audit](docs/MICROSOFT_STORE_READINESS.md) and [privacy draft](docs/PRIVACY_POLICY_DRAFT.md). Windows x64 Release built cleanly and all 88 tests passed. No MSIX, WACK or physical device testing in this phase.
 - Next, confirm Partner Center identity and prototype packaged startup and isolated storage. Verify coexistence with both existing editions before submission.

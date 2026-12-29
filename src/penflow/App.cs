@@ -38,12 +38,17 @@ internal sealed class App : Application
     static void Main()
     {
         using var mutex = new Mutex(true, @"Local\penflow.Desktop", out bool first);
+        // Share one desktop gate for overlays and hotkeys. Only recover our own edition.
+        var edition = @"Local\penflow.Active." + (Distribution.Family ?? "desktop");
         if (!first)
         {
-            var existing = FindWindowW(0, "PenFlow");
+            if (!Mutex.TryOpenExisting(edition, out var active)) return;
+            active.Dispose();
+            var existing = FindWindowW(0, Distribution.ToolbarTitle);
             if (existing != 0) PostMessageW(existing, 0x8051, 0, 0);
             return;
         }
+        using var owner = new Mutex(false, edition);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Local.Log(e.ExceptionObject);
         AppContext.SetSwitch("Switch.System.Windows.Input.Stylus.DisableStylusAndTouchSupport", true);
         try { new App().Run(); }

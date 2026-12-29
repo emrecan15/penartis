@@ -278,7 +278,7 @@ internal sealed partial class Settings : Window
             Btn(T("Open log folder"), () => Open(Local.Folder), null, true));
         if (!Distribution.ShowSupport) return;
         Group("Support Development",
-            Txt(T("Support is entirely optional. All Penartis features remain free."), 13, "Muted"),
+            Txt(T("Enjoying Penartis? Your support helps me continue improving the app and developing new features. Every coffee makes a difference!"), 13, "Muted"),
             SupportButton(Open));
     }
     internal static Button SupportButton(Action<string> open)

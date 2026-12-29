@@ -244,7 +244,7 @@ public sealed class CustomizationTests
     {
         foreach (var word in Shortcuts.Actions.Values.Concat(new[] {
             "General", "Appearance", "Keyboard shortcuts", "Drawing tools", "Performance", "About", "Dark", "Light", "System",
-            "Support Development", "Support is entirely optional. All Penartis features remain free.",
+            "Support Development", "Enjoying Penartis? Your support helps me continue improving the app and developing new features. Every coffee makes a difference!",
             "Buy me a coffee", "Opens in your default browser", "Could not open this location." }))
         {
             Assert.Equal(word, Design.Translate(word, "en"));

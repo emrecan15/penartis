@@ -1,4 +1,9 @@
-﻿# Phase 03.6 — Penartis technical identity
+﻿# Phase 04 — Trailer and marketing assets
+
+- Added the [isolated Windows recorder and Remotion project](marketing/README.md). The Release app ran on a private desktop with synthetic input. Capture checked hold recognition and lasso selection. No physical tablet or desktop recording was involved.
+- Reviewed the low-resolution cut and revised the framing. Check the local gallery in `artifacts/marketing/index.html` before publication. Partner Center validation remains outstanding.
+
+# Phase 03.6 — Penartis technical identity
 
 - Renamed the [repository](https://github.com/emrecan15/penartis), solution, projects, binaries and resources. The installer, startup registrations, session mutexes, profiles and development MSIX now use separate Penartis identities. No migration or removal of prior installations or data.
 - Windows x64 Release built with zero warnings or errors. All 88 non-stress tests passed. Verified setup metadata, release checksums, portable and MSIX payloads, package identity and the original ICO. Installation, GUI and hardware checks remain unverified.

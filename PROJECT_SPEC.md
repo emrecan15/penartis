@@ -17,6 +17,10 @@ Penartis is a native Windows 10/11 x64 desktop annotation app for daily handwrit
 - Target 144 Hz (6.94 ms per frame), under 1% idle CPU and about 150 MB or less idle private memory. Profile real presentation and resource use before considering a native renderer.
 - Settings → About offers voluntary support through Buy Me a Coffee. Only an explicit button activation opens the default browser. All features remain free.
 
+## Marketing
+
+The [capture and trailer project](marketing/README.md) runs separately from the solution and release workflows. It uses the Release app on a private desktop with synthetic slides. Footage and rendered media stay local.
+
 ## Roadmap
 
 1. Foundation and professional ink. Desktop overlay, input, pen, highlighter, basic stroke eraser, history, visibility, vertical toolbar, essential shortcuts and CI.

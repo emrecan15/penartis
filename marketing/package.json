@@ -1,0 +1,21 @@
+{
+  "name": "penartis-marketing",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.tsx",
+    "check": "tsc --noEmit --jsx react-jsx --target es2022 --moduleResolution bundler --module esnext --resolveJsonModule --skipLibCheck src/index.tsx"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/win32-x64": "4.1.0",
+    "@fontsource-variable/manrope": "5.2.8",
+    "@fontsource/instrument-serif": "5.2.8",
+    "@remotion/cli": "4.0.552",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "remotion": "4.0.552"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "typescript": "^5.9.3"
+  }
+}

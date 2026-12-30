@@ -1,13 +1,22 @@
 ﻿# Penartis
 
+[![Stable release](https://img.shields.io/github/v/release/emrecan15/penartis?label=Windows%20x64)](https://github.com/emrecan15/penartis/releases/latest)
+
+**[Download installer](https://github.com/emrecan15/penartis/releases/latest/download/penartis-setup-x64.exe)** · **[Portable ZIP](https://github.com/emrecan15/penartis/releases/latest/download/penartis-portable-x64.zip)** · [SHA-256](https://github.com/emrecan15/penartis/releases/latest/download/SHA256SUMS.txt)
+
 Penartis is a Windows desktop annotation app by **Emre Can**. Draw over a presentation, mark up a document or switch to a blank board without leaving the app you're using.
 
-## Screenshots
+[Project website and trailer](https://emrecan15.github.io/penartis/) · [Privacy policy](https://emrecan15.github.io/penartis/privacy/) · [Türkçe](https://emrecan15.github.io/tr/penartis/)
+
+## See it in action
+
+[![Draw and highlight over a presentation](https://emrecan15.github.io/penartis/01-annotate.webp)](https://emrecan15.github.io/penartis/draw.mp4)
+
+[Watch the eight-second demo](https://emrecan15.github.io/penartis/draw.mp4) · [Watch shape recognition and lasso selection](https://emrecan15.github.io/penartis/shapes.mp4)
 
 <p>
-  <img src="docs/screenshots/toolbar.png" height="410" alt="Floating drawing toolbar">
-  <img src="docs/screenshots/pen.png" height="410" alt="Pen colors, width, opacity and smoothing">
-  <img src="docs/screenshots/tablet.png" height="410" alt="Pen and tablet settings with the cursor selector, pressure curve and test pad">
+  <img src="https://emrecan15.github.io/penartis/06-blackboard.webp" width="48%" alt="Explaining an orbit on the blackboard">
+  <img src="https://emrecan15.github.io/penartis/07-appearance.webp" width="48%" alt="Dark theme and custom accent picker">
 </p>
 
 ## Key features

@@ -1,6 +1,6 @@
 # Penartis privacy policy
 
-**Draft for Penartis 1.0.1 · Emre Can** — Effective date pending publication
+Effective 30 December 2026 · Penartis for Windows · Emre Can (Emre Can Software)
 
 Penartis lets you draw over your Windows desktop, annotate a board and export images. You can use it offline without an account. Penartis processes your work on your device. It does not automatically send your drawings, screen contents, preferences or diagnostics to Emre Can. The app has no built-in advertising, analytics or remote crash reporting.
 
@@ -40,4 +40,4 @@ Normal MSIX updates within the same package family retain the package's local fi
 
 ## Contact
 
-For privacy questions, contact Emre Can at **[private contact address to be confirmed before publication]**. Please avoid posting personal information, screenshots or diagnostic logs in public issues.
+For privacy questions or requests about your information, email [penartis.support@gmail.com](mailto:penartis.support@gmail.com). If you contact support, Emre Can receives your email address, message and any attachments through the email provider and uses them to respond. Send only what is needed. Remove personal details from screenshots and logs before sharing them. You can request access, correction or deletion of information you sent. Files stored only on your device remain under your control.

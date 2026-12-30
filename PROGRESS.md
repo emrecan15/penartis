@@ -1,4 +1,10 @@
-﻿# Phase 04 — Trailer and marketing assets
+﻿# Phase 05 and 05.5 — Store candidate and public distribution
+
+- The owner approved 1.0.2 to preserve two earlier draft releases. The unsigned Store candidate passed MakeAppx checks. All 23 focused tests passed. [Validation](docs/store/VALIDATION.md) records both Windows installation blocks, unavailable WACK, outstanding hardware checks and the silent audio bitrate exception. Confirm external payment policy before submission.
+- Published the [website](https://emrecan15.github.io/penartis/) and [English](https://emrecan15.github.io/penartis/privacy/) and [Turkish](https://emrecan15.github.io/tr/penartis/privacy/) policies. Verified HTTPS, both themes, mobile and desktop layouts, local media playback, formatting, type checks, five tests and production build.
+- Added a clean Windows installation check, checksum verification and explicit stable release publishing to the distribution workflow. No Store publication.
+
+# Phase 04 — Trailer and marketing assets
 
 - Added the [isolated Windows recorder and Remotion project](marketing/README.md). The Release app ran on a private desktop with synthetic input. Capture checked hold recognition and lasso selection. No physical tablet or desktop recording was involved.
 - Reviewed the low-resolution cut and revised the framing. Check the local gallery in `artifacts/marketing/index.html` before publication. Partner Center validation remains outstanding.
@@ -22,7 +28,7 @@
 
 # Phase 02 — Microsoft Store readiness
 
-- Completed the [source audit](docs/MICROSOFT_STORE_READINESS.md) and [privacy draft](docs/PRIVACY_POLICY_DRAFT.md). Windows x64 Release built cleanly and all 88 tests passed. No MSIX, WACK or physical device testing in this phase.
+- Completed the [source audit](docs/MICROSOFT_STORE_READINESS.md) and [privacy draft](docs/PRIVACY_POLICY.md). Windows x64 Release built cleanly and all 88 tests passed. No MSIX, WACK or physical device testing in this phase.
 - Next, confirm Partner Center identity and prototype packaged startup and isolated storage. Verify coexistence with both existing editions before submission.
 
 # Phase 01 — Voluntary support

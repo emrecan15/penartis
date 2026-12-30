@@ -1,17 +1,26 @@
 #requires -Version 7.0
 [CmdletBinding(DefaultParameterSetName='Development')]
 param(
+    [Parameter(Mandatory, ParameterSetName='Production')][switch]$Production,
     [Parameter(Mandatory, ParameterSetName='Store')][string]$IdentityName,
     [Parameter(Mandatory, ParameterSetName='Store')][string]$Publisher,
     [Parameter(Mandatory, ParameterSetName='Store')][string]$PublisherDisplayName,
-    [switch]$EnableSupport
+    [Parameter(ParameterSetName='Development')]
+    [Parameter(ParameterSetName='Store')][switch]$EnableSupport
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $out = Join-Path $root 'artifacts/msix'
 $project = Join-Path $root 'src/penartis/penartis.csproj'
 $version = ([xml](Get-Content -Raw $project)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
-$store = $PSCmdlet.ParameterSetName -eq 'Store'
+if ($Production) {
+    $config = Import-PowerShellDataFile "$PSScriptRoot/store.psd1"
+    $IdentityName = $config.IdentityName
+    $Publisher = $config.Publisher
+    $PublisherDisplayName = $config.PublisherDisplayName
+    $EnableSupport = [switch]$config.EnableSupport
+}
+$store = $Production -or $PSCmdlet.ParameterSetName -eq 'Store'
 $flavor = if ($store) { 'store' } else { 'dev' }
 $package = "$out/penartis-$version-$flavor-x64.msix"
 $manifest = [xml](Get-Content -Raw "$PSScriptRoot/AppxManifest.xml")
@@ -60,7 +69,15 @@ try {
         $id = $packed.Package.Identity
         $app = $packed.Package.Applications.Application
         $task = $app.Extensions.Extension.StartupTask
-        if ($id.Name -cne $identity.Name -or $id.Publisher -cne $identity.Publisher -or
+        if ($zip.GetEntry('AppxSignature.p7x') -or
+            $id.Name -cne $identity.Name -or $id.Publisher -cne $identity.Publisher -or
+            $packed.Package.Properties.PublisherDisplayName -cne $manifest.Package.Properties.PublisherDisplayName -or
+            $packed.Package.Dependencies.TargetDeviceFamily.Name -cne 'Windows.Desktop' -or
+            $packed.Package.Dependencies.TargetDeviceFamily.MinVersion -ne '10.0.19041.0' -or
+            $packed.Package.Dependencies.PackageDependency -or
+            $packed.Package.Capabilities.ChildNodes.Count -ne 1 -or
+            $app.RuntimeBehavior -cne 'packagedClassicApp' -or
+            $app.Extensions.Extension.Category -cne 'windows.startupTask' -or
             $packed.Package.Properties.DisplayName -cne 'Penartis – Screen Pen' -or
             $app.VisualElements.DisplayName -cne 'Penartis – Screen Pen' -or
             $id.Version -ne "$version.0" -or $id.ProcessorArchitecture -ne 'x64' -or

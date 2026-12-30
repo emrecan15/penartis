@@ -1,56 +1,28 @@
-# Penartis 1.0.1 · Microsoft Store readiness
+# Penartis 1.0.2 · Microsoft Store readiness
 
-**Phase 03.6 — development prototype only.** MakeAppx and payload validation passed. In Phase 03, Windows blocked local development registration (0x80073CFF). Packaged launch, behavior and certification remain unverified.
+The [production configuration](../scripts/msix/store.psd1) uses Partner Center identity for **Penartis – Screen Pen**. The self-contained Windows desktop package includes the voluntary support link. The application version was increased with owner approval to avoid a historic draft. Store submission remains an owner action.
 
-## Build and install locally
+## Build and review
 
-Run from the repository root on Windows x64 with PowerShell 7 and the .NET 10 SDK. The [build script](../scripts/msix/build.ps1) restores Microsoft Windows SDK BuildTools, publishes a self-contained app, copies the official PNG logos, packs and checks the archive. No installed .NET runtime is required on the target PC.
-
-```powershell
-pwsh -File ./scripts/msix/build.ps1
-# artifacts/msix/penartis-1.0.1-dev-x64.msix
-```
-
-The [MSIX workflow](../.github/workflows/msix.yml) runs manually or on relevant main pushes. It uploads the unsigned development artifact `penartis-msix-dev-x64` to Actions only. The development identity is `penartis.Development` with publisher `CN=Penartis Development`. Support stays visible in unpackaged editions. MSIX omits the button unless built with `-EnableSupport` pending policy review.
-
-For a test installation, use a disposable test PC that allows sideloading. Follow [Microsoft's certificate guidance](https://learn.microsoft.com/en-us/windows/msix/package/create-certificate-package-signing). The following signs a copy with a non-exportable test key. Run as the build user, with elevation only for the machine trust step. Trust only your own test certificate on the test PC.
+Use PowerShell 7 and the .NET 10 SDK on x64 Windows. The [build script](../scripts/msix/build.ps1) resolves MakeAppx through the SDK BuildTools download. It validates a fresh publish directory and writes unsigned packages under `artifacts/msix`.
 
 ```powershell
-$cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Penartis Development' -KeyExportPolicy NonExportable -CertStoreLocation Cert:\CurrentUser\My
-$dir = (Resolve-Path ./artifacts/msix).Path
-Export-Certificate -Cert $cert -FilePath "$dir/dev.cer"
-$tool = Get-Item "$HOME/.nuget/packages/microsoft.windows.sdk.buildtools/10.0.28000.3231/bin/*/x64/signtool.exe"
-Copy-Item "$dir/penartis-1.0.1-dev-x64.msix" "$dir/test.msix"
-& $tool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint "$dir/test.msix"
-if ($LASTEXITCODE) { throw 'Signing failed' }
-
-# Elevated PowerShell, from the repository root
-Import-Certificate -FilePath ./artifacts/msix/dev.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
-
-# Standard user, after exiting other Penartis editions
-Add-AppxPackage -Path ./artifacts/msix/test.msix
-$pkg = Get-AppxPackage -Name penartis.Development
-Start-Process explorer.exe "shell:AppsFolder\$($pkg.PackageFamilyName)!penartis"
-# After testing and backing up local data, exit Penartis and run
-# Remove-AppxPackage -Package $pkg.PackageFullName
+./scripts/msix/build.ps1 -Production
+# Separate development package without the support flag
+./scripts/msix/build.ps1
 ```
 
-Remove the test certificate from Trusted People by its exact thumbprint after testing. Adjust the SDK path for a custom NuGet cache. For a production build supply all three values from Partner Center together. No production credentials or signing material are stored here.
-
-```powershell
-./scripts/msix/build.ps1 -IdentityName $name -Publisher $publisher -PublisherDisplayName $displayName
-# artifacts/msix/penartis-1.0.1-store-x64.msix
-```
+Use [the submission guide](store/SUBMISSION.md), [reviewer notes](store/CERTIFICATION.md), [validation results](store/VALIDATION.md) and [manual checks](store/CHECKLIST.md). A development test can use the separate development identity with `-EnableSupport` on an approved test device. Keep the production package unsigned for Microsoft and never distribute it through GitHub Releases.
 
 ## Current distribution
 
-- [penartis.csproj](../src/penartis/penartis.csproj) builds one x64 `net10.0-windows` WPF WinExe with Windows Forms tray support and no third-party runtime dependencies. One xUnit project covers the app. Product and title are Penartis, company is Emre Can and version is 1.0.1. [app.manifest](../src/penartis/app.manifest) declares PerMonitorV2 DPI awareness only. It supplies no Store identity.
+- [penartis.csproj](../src/penartis/penartis.csproj) builds one x64 `net10.0-windows` WPF WinExe with Windows Forms tray support and no third-party runtime dependencies. One xUnit project covers the app. Product and title are Penartis, company is Emre Can and version is 1.0.2. [app.manifest](../src/penartis/app.manifest) declares PerMonitorV2 DPI awareness only. It supplies no Store identity.
 - README targets Windows 10/11 x64. Inno accepts x64-compatible Windows 10.0 or later. There is no native Arm64 or x86 build. The installer floor does not prove support for every Windows 10 build. Check the [.NET 10 servicing matrix](https://learn.microsoft.com/en-us/dotnet/articles/core/install/windows) and Store availability on each target edition. Microsoft limits current Windows 10 runtime support to specific LTSC/Enterprise releases.
-- [CI](../.github/workflows/ci.yml) restores, builds and tests on Windows. The [distribution workflow](../.github/workflows/release.yml) runs manually or on `v*` tags, tests and uploads artifacts. [release.ps1](../scripts/release.ps1) publishes self-contained `win-x64`, checks metadata and produces an unsigned per-user [Inno Setup EXE](../scripts/penartis.iss), portable ZIP and SHA-256 checksums. Neither channel needs to change. The unsigned installer cannot go directly through the Store's EXE route under [policy 10.2.9](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies).
+- [CI](../.github/workflows/ci.yml) restores, builds and tests on Windows. The [distribution workflow](../.github/workflows/release.yml) runs manually or on `v*` tags, tests and uploads artifacts. [release.ps1](../scripts/release.ps1) publishes self-contained `win-x64`, checks metadata and produces an unsigned per-user [Inno Setup EXE](../scripts/penartis.iss), portable ZIP and SHA-256 checksums. Publication is opt-in from main. The unsigned installer cannot go directly through the Store's EXE route under [policy 10.2.9](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies).
 
 ## Compatibility and required packaged tests
 
-Source paths below are relative to [src/penartis](../src/penartis). **Keep** means try the existing implementation first. The manual checks and WACK are deferred to Phase 05.
+Source paths below are relative to [src/penartis](../src/penartis). **Keep** means try the existing implementation first. See the checklist for pending physical and installed-package tests.
 
 | Area | Confirmed implementation | Recommendation and manual acceptance check |
 | --- | --- | --- |
@@ -67,15 +39,6 @@ Source paths below are relative to [src/penartis](../src/penartis). **Keep** mea
 The current installer removes its own matching Run value on uninstall and leaves `%LOCALAPPDATA%\penartis`. Deleting a portable folder performs no cleanup. Under [MSIX virtualization](https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization), Windows versions after 1809 can redirect new AppData files but modify existing files in place. An existing install could therefore split primary, temporary and backup files or expose shared cursors to pruning. Private package data normally disappears on uninstall.
 
 MSIX keeps settings, backups, cursors and logs in `%LOCALAPPDATA%\Packages\<family>\LocalState\penartis`. Normal same-family updates retain these files. Back up before reset or uninstall. No migration is implemented. Verify unchanged desktop file hashes across the package lifecycle.
-
-## Store submission requirements
-
-1. **Packaging.** The prototype uses a separate Windows SDK [MakeAppx staging step](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-manual-conversion) over a fresh self-contained Release publish. Check redistribution notices before submission. The Windows.Desktop x64 manifest targets build 19041 or later for `packagedClassicApp` and `mediumIL`. Validate the minimum on hardware. Earlier targets require the legacy entry-point form. Keep the GitHub jobs independent and rebuild for runtime security updates.
-2. **Identity and signing.** Confirm developer enrollment for the reserved name **Penartis – Screen Pen**. Copy [Partner Center identity values](https://learn.microsoft.com/en-us/windows/apps/publish/view-app-identity-details) exactly for Identity Name, Publisher and PublisherDisplayName. Confirm the reserved display name and package family name. Do not derive the publisher from assembly metadata. The application ID is `penartis` and package version is `1.0.1.0`. Keep the fourth field zero and increase versions for updates. Use a trusted matching test certificate locally. The [Store accepts single-architecture MSIX and handles distribution signing](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements).
-3. **Permissions.** Declare and justify [restricted runFullTrust](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations) in submission options for WPF, desktop HWNDs, Win32 input, tray and GDI. This runs as the interactive user without elevation. No evidence warrants UIAccess, broad filesystem access, virtualization exemptions or Windows.Graphics.Capture capabilities. The latter apply to different APIs. Validate the manifest against the selected SDK.
-4. **Listing.** The package uses the official 44, 50 and 150 px PNGs. Add scale variants as needed. The ICO contains ten sizes from 16 to 256 px. Existing README crops are at most 884 px wide. Supply at least one [desktop screenshot of 1366 × 768 or larger](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/screenshots-and-images). Prepare English and Turkish descriptions, support contact, category, age rating answers, markets, free pricing and availability.
-5. **Privacy and support.** [Store policies 10.5, 10.7 and 10.8.2](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) apply. Win32 requires a public privacy URL in Partner Center even with local processing. Finalize the [draft](PRIVACY_POLICY_DRAFT.md) with a private contact, effective date and verified Store paths and deletion behavior. Review personal data in plaintext logs and presets against 10.5.4, minimize error details and resolve protection needs. The optional Buy Me a Coffee link grants no benefits. Browser checkout alone does not establish compliance with donation payment requirements. Verify provider, authentication, confirmation and payment safeguards with Microsoft before inclusion, or omit the link from the Store edition pending clearance.
-6. **Certification.** Explain opt-in startup, tray lifetime, local window hooks, shortcut scope and user-triggered screen capture in reviewer notes. Give a mouse-only walkthrough from Alt+Shift+D through drawing, Ghost, Mouse, capture and tray Exit. No account required. These notes support testing and consent review under policies 10.2–10.4. Run all applicable [Windows App Certification Kit desktop package tests](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit) on the Release candidate and retain the reports. Local testing is recommended and does not replace [Store security, technical and content review](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/app-certification-process).
 
 ## Licensing
 

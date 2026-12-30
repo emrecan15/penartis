@@ -19,7 +19,11 @@ Penartis is a native Windows 10/11 x64 desktop annotation app for daily handwrit
 
 ## Marketing
 
-The [capture and trailer project](marketing/README.md) runs separately from the solution and release workflows. It uses the Release app on a private desktop with synthetic slides. Footage and rendered media stay local.
+The [capture and trailer project](marketing/README.md) runs separately from the solution and release workflows. It uses the Release app on a private desktop with synthetic slides. Raw captures and Store assets stay local. The [project website](https://emrecan15.github.io/penartis/) hosts the approved web media and bilingual privacy policy.
+
+## Distribution
+
+The [production MSIX](docs/MICROSOFT_STORE_READINESS.md) uses Partner Center identity, an opt-in startup task and the approved external support button. Keep Store packaging separate from GitHub distribution. For a new stable GitHub release, update the version and release notes, then run Windows distribution on main with publication enabled. The workflow checks a fresh installation and rejects existing tags and releases. A normal manual run or tag push only builds and checks artifacts.
 
 ## Roadmap
 

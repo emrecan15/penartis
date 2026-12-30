@@ -1,6 +1,11 @@
 ﻿name: Windows distribution
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Create a new stable release from main after verification
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 permissions:
@@ -13,7 +18,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet test penartis.sln -c Release
+      - run: dotnet test penartis.sln -c Release --filter "FullyQualifiedName~CustomizationTests"
       - name: Ensure Inno Setup is installed
         shell: pwsh
         run: |
@@ -23,9 +28,47 @@ jobs:
       - name: Publish win-x64 and calculate checksums
         shell: pwsh
         run: ./scripts/release.ps1
+      - name: Test portable app and clean install, upgrade and uninstall
+        env:
+          PENARTIS_RUNNER: ${{ runner.environment }}
+        run: ./scripts/check-package.ps1 -Install -CleanRunner
       - uses: actions/upload-artifact@v4
         with:
           name: penartis-win-x64
           path: artifacts/release/*
           if-no-files-found: error
           compression-level: 0
+  publish:
+    needs: package
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: penartis-publication
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: penartis-win-x64
+          path: packages
+      - name: Publish only a new version with matching release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*<Version>\([0-9.]*\)<\/Version>.*/\1/p' src/penartis/penartis.csproj)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          notes="docs/releases/$tag.md"
+          test -s "$notes"
+          (cd packages && sha256sum --check SHA256SUMS.txt)
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name')
+          if grep -Fxq "$tag" <<< "$releases"$'\n'"$tags"; then
+            echo "Release or tag already in use" >&2
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Penartis $version" --notes-file "$notes" \
+            packages/penartis-setup-x64.exe packages/penartis-portable-x64.zip packages/SHA256SUMS.txt

@@ -1,5 +1,8 @@
-﻿param([switch]$Install)
+﻿param([switch]$Install, [switch]$CleanRunner)
 $ErrorActionPreference='Stop'
+if ($CleanRunner -and (!$Install -or $env:PENARTIS_RUNNER -ne 'github-hosted')) {
+    throw 'Default-path installation is only for a clean GitHub-hosted runner.'
+}
 $root=Split-Path -Parent $PSScriptRoot
 $release=Join-Path $root 'artifacts\release'
 if (Get-Process penartis -ErrorAction SilentlyContinue) { throw 'Close Penartis before package checks.' }
@@ -11,6 +14,16 @@ foreach($name in 'penartis-portable-x64.zip','penartis-setup-x64.exe'){
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::ExtractToDirectory("$release\penartis-portable-x64.zip","$work\portable")
+if (Get-ChildItem "$work\portable" -Recurse -Filter 'penflow*') { throw 'Obsolete product in ZIP.' }
+# The executable and Inno stub both embed the official ICO's 256px PNG.
+$ico=[IO.File]::ReadAllBytes("$root\src\penartis\Resources\penartis.ico")
+$offset=[BitConverter]::ToInt32($ico,18)
+$size=[BitConverter]::ToInt32($ico,14)
+$binary=[Text.Encoding]::GetEncoding(28591)
+$png=$binary.GetString($ico,$offset,$size)
+foreach ($exe in "$work\portable\penartis.exe","$release\penartis-setup-x64.exe") {
+    if (!$binary.GetString([IO.File]::ReadAllBytes($exe)).Contains($png)) { throw "Missing product icon in $exe" }
+}
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -27,7 +40,7 @@ function Test-Distribution([string]$directory) {
     if ($metadata.ProductVersion -ne $version -or $metadata.ProductName -cne 'Penartis' -or
         $metadata.CompanyName -cne 'Emre Can' -or $metadata.FileDescription -cne 'Penartis') {throw 'Unexpected executable metadata.'}
     $profile=$env:PENARTIS_PROFILE
-    $env:PENARTIS_PROFILE='1'
+    $env:PENARTIS_PROFILE=if ($CleanRunner -and $directory -eq $destination) { $null } else { '1' }
     try { $app=Start-Process -FilePath "$directory\penartis.exe" -WorkingDirectory $directory -WindowStyle Hidden -PassThru }
     finally { $env:PENARTIS_PROFILE=$profile }
     $deadline=(Get-Date).AddSeconds(20)
@@ -59,6 +72,12 @@ if((Test-Path -LiteralPath $uninstallKey) -or (Test-Path -LiteralPath $link)){th
 $settings="$env:LOCALAPPDATA\penartis\settings.json"
 if(Test-Path $settings){$before=(Get-FileHash $settings).Hash}
 $destination="$work\installed"
+$location=@("/DIR=`"$destination`"")
+if ($CleanRunner) {
+    $destination="$env:LOCALAPPDATA\Programs\penartis"
+    if ($before -or (Test-Path $destination) -or (Test-Path "$settings.bak")) { throw 'Expected a clean account.' }
+    $location=@()
+}
 function Invoke-Setup([string]$file,[string[]]$options) {
     $result=Start-Process -FilePath $file -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
     if($result.ExitCode){throw "$file exited with $($result.ExitCode)"}
@@ -66,13 +85,17 @@ function Invoke-Setup([string]$file,[string[]]$options) {
 $flags=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
 try {
     foreach ($step in 'install','upgrade'){
-        Invoke-Setup "$release\penartis-setup-x64.exe" ($flags+@("/DIR=" + '"' + $destination + '"', '/TASKS=""', "/LOG=" + '"' + "$work\$step.log" + '"'))
+        Invoke-Setup "$release\penartis-setup-x64.exe" ($flags+$location+@('/TASKS=""', "/LOG=`"$work\$step.log`""))
         if(!(Test-Path -LiteralPath $link)){throw 'Missing Start Menu shortcut.'}
         if(!(Test-Path -LiteralPath $uninstallKey)){throw 'Missing uninstall key.'}
         $entry=Get-ItemProperty -LiteralPath $uninstallKey
         if ($entry.DisplayName -cne 'Penartis' -or $entry.Publisher -cne 'Emre Can' -or
             $entry.DisplayVersion -ne (Get-Item "$destination\penartis.exe").VersionInfo.ProductVersion){throw 'Unexpected Installed Apps metadata.'}
         Test-Distribution $destination
+        if ($CleanRunner) {
+            if ((Get-Content -Raw $settings | ConvertFrom-Json).Accent -cne '#F2B66D') { throw 'Wrong default accent.' }
+            "Verified default path and Soft Amber"
+        }
         "$step passed"
     }
 }finally{

@@ -1,8 +1,10 @@
 ﻿# Penartis
 
+[![Get it from Microsoft](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9p8wnpmg1zb7)
+
 [![Stable release](https://img.shields.io/github/v/release/emrecan15/penartis?label=Windows%20x64)](https://github.com/emrecan15/penartis/releases/latest)
 
-**[Download installer](https://github.com/emrecan15/penartis/releases/latest/download/penartis-setup-x64.exe)** · **[Portable ZIP](https://github.com/emrecan15/penartis/releases/latest/download/penartis-portable-x64.zip)** · [SHA-256](https://github.com/emrecan15/penartis/releases/latest/download/SHA256SUMS.txt)
+GitHub Releases: **[Download installer](https://github.com/emrecan15/penartis/releases/latest/download/penartis-setup-x64.exe)** · **[Portable ZIP](https://github.com/emrecan15/penartis/releases/latest/download/penartis-portable-x64.zip)** · [SHA-256](https://github.com/emrecan15/penartis/releases/latest/download/SHA256SUMS.txt)
 
 Penartis is a Windows desktop annotation app by **Emre Can**. Draw over a presentation, mark up a document or switch to a blank board without leaving the app you're using.
 
@@ -29,7 +31,9 @@ Penartis is a Windows desktop annotation app by **Emre Can**. Draw over a presen
 
 ## Download and installation
 
-Choose a Windows x64 package from [GitHub Releases](https://github.com/emrecan15/penartis/releases). The installer defaults to `%LOCALAPPDATA%\Programs\penartis`. Both desktop editions use `%LOCALAPPDATA%\penartis` for settings, imported cursors and diagnostics. Earlier installations and profiles stay separate. Exit other annotation apps before starting Penartis to avoid shortcut conflicts.
+Penartis – Screen Pen is officially available on the Microsoft Store. [Get it from Microsoft Store](https://apps.microsoft.com/detail/9p8wnpmg1zb7).
+
+For a standalone installer or portable ZIP, choose a Windows x64 package from [GitHub Releases](https://github.com/emrecan15/penartis/releases). The installer defaults to `%LOCALAPPDATA%\Programs\penartis`. Both desktop editions use `%LOCALAPPDATA%\penartis` for settings, imported cursors and diagnostics. Earlier installations and profiles stay separate. Exit other annotation apps before starting Penartis to avoid shortcut conflicts.
 
 - **Installer** — Run `penartis-setup-x64.exe` and open **Penartis** from Start. To upgrade, exit Penartis from the tray and run the new installer.
 - **Portable** — Extract all of `penartis-portable-x64.zip` and open `penartis.exe` in the extracted folder.
